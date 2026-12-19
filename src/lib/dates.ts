@@ -1,0 +1,80 @@
+// Path: src/lib/dates.ts   Change type: NEW
+// All calendar-day logic uses the device's LOCAL date. Never derive a day
+// from toISOString(): that is UTC and rolls to "tomorrow" in the afternoon
+// in California (the Time Journal date bug).
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Local calendar date as YYYY-MM-DD. */
+export function localDateStr(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Local midnight for a YYYY-MM-DD string. */
+export function parseLocalDate(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Local Date from a YYYY-MM-DD date and an HH:MM time. */
+export function combine(dateStr: string, time: string): Date {
+  const [h, min] = time.split(":").map(Number);
+  const d = parseLocalDate(dateStr);
+  d.setHours(h, min, 0, 0);
+  return d;
+}
+
+export function addDays(dateStr: string, n: number): string {
+  const d = parseLocalDate(dateStr);
+  d.setDate(d.getDate() + n);
+  return localDateStr(d);
+}
+
+/** Whole days from a to b (b - a), by local calendar date. */
+export function dayDiff(a: string, b: string): number {
+  const ms = parseLocalDate(b).getTime() - parseLocalDate(a).getTime();
+  return Math.round(ms / 86_400_000);
+}
+
+/** Local date of an ISO timestamp. */
+export function isoToLocalDate(iso: string): string {
+  return localDateStr(new Date(iso));
+}
+
+/** HH:MM (24h) of an ISO timestamp, for <input type="time">. */
+export function isoToTimeInput(iso: string): string {
+  const d = new Date(iso);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** "9:00" / "2:30" clock label, 12-hour without am/pm suffix clutter. */
+export function fmtClock(iso: string): string {
+  const d = new Date(iso);
+  const h = d.getHours() % 12 || 12;
+  const suffix = d.getHours() < 12 ? "a" : "p";
+  return `${h}:${pad(d.getMinutes())}${suffix}`;
+}
+
+/** Minutes as "h:mm". */
+export function fmtDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return `${Math.floor(m / 60)}:${pad(m % 60)}`;
+}
+
+/** Seconds as "h:mm:ss" for a running timer. */
+export function fmtElapsed(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
+export function fmtLongDate(dateStr: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export function fmtShortDate(dateStr: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}

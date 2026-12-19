@@ -1,0 +1,301 @@
+// Path: src/components/EntrySheet.tsx   Change type: NEW
+// One sheet for creating and editing every kind of commitment.
+
+import { Play, Square, Trash2, X } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
+import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
+import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
+import { CommitmentInput, useLedger } from "../lib/store";
+import { CommitmentKind, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, PriorityFlag } from "../lib/types";
+
+export type SheetTarget = { mode: "new"; title?: string; day?: string } | { mode: "edit"; id: string };
+
+const KINDS: CommitmentKind[] = ["task", "appointment", "milestone", "log"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The next half hour, as HH:MM, and one hour after it. */
+function defaultTimes(): { start: string; end: string } {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const start = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const endHour = Math.min(d.getHours() + 1, 23);
+  return { start, end: `${pad(endHour)}:${endHour === d.getHours() ? "59" : pad(d.getMinutes())}` };
+}
+
+export default function EntrySheet({ target, onClose }: { target: SheetTarget; onClose: () => void }) {
+  const ledger = useLedger();
+  const existing = target.mode === "edit" ? ledger.commitments.find((c) => c.id === target.id) : undefined;
+  const planned = existing ? blocksOf(ledger.blocks, existing.id, "planned")[0] : undefined;
+  const actual = existing ? blocksOf(ledger.blocks, existing.id, "actual") : [];
+  const times = defaultTimes();
+  const startDay = target.mode === "new" && target.day ? target.day : localDateStr();
+
+  const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? "task");
+  const [title, setTitle] = useState(existing?.title ?? (target.mode === "new" ? (target.title ?? "") : ""));
+  const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (ledger.areas[0]?.id ?? ""));
+  const [date, setDate] = useState(planned ? isoToLocalDate(planned.starts_at) : (existing?.due_date ?? startDay));
+  const [start, setStart] = useState(planned ? isoToTimeInput(planned.starts_at) : times.start);
+  const [end, setEnd] = useState(planned?.ends_at ? isoToTimeInput(planned.ends_at) : times.end);
+  const [dueDate, setDueDate] = useState(existing?.due_date ?? "");
+  const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? "");
+  const [delegatedTo, setDelegatedTo] = useState(existing?.delegated_to ?? "");
+  const [person, setPerson] = useState(existing?.person ?? "");
+  const [location, setLocation] = useState(existing?.location ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? "");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Manual "add time" row (edit mode).
+  const [addDate, setAddDate] = useState(startDay);
+  const [addStart, setAddStart] = useState(times.start);
+  const [addEnd, setAddEnd] = useState(times.end);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // The entry was deleted (here or on another device) while the sheet was open.
+  if (target.mode === "edit" && !existing) return null;
+
+  const timed = kind === "appointment" || (kind === "log" && !existing);
+  const isRunningHere = actual.some((b) => b.ends_at === null);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return setFormError("Give it a title.");
+    const input: CommitmentInput = {
+      kind,
+      title,
+      area_id: areaId || null,
+      person,
+      location,
+      notes,
+      due_date: kind === "milestone" ? date : kind === "task" ? dueDate || null : null,
+      priority_flag: kind === "task" ? flag || null : null,
+      delegated_to: delegatedTo,
+    };
+    if (kind === "milestone" && !date) return setFormError("Pick the milestone's date.");
+    if (kind === "task" && flag === "hard_deadline" && !dueDate) return setFormError("A hard deadline needs a due date.");
+    if (kind === "task" && flag === "delegated" && !delegatedTo.trim()) return setFormError("Say who it's delegated to.");
+    if (timed) {
+      if (!date || !start || !end) return setFormError("Pick a date, start and end time.");
+      const span = { start: combine(date, start), end: combine(date, end) };
+      if (span.end <= span.start) return setFormError("The end time must be after the start time.");
+      if (kind === "appointment") input.planned = span;
+      else input.actual = span;
+    }
+    setFormError(null);
+    setBusy(true);
+    const ok = existing ? await ledger.updateCommitment(existing.id, input) : await ledger.addCommitment(input);
+    setBusy(false);
+    if (ok) onClose();
+  };
+
+  const addTime = async () => {
+    if (!existing) return;
+    const span = { start: combine(addDate, addStart), end: combine(addDate, addEnd) };
+    if (!(span.end > span.start)) return setFormError("The end time must be after the start time.");
+    setFormError(null);
+    await ledger.addActual(existing.id, span);
+  };
+
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <div className="sheet-head">
+          <h2 id="sheet-title">{existing ? KIND_LABELS[existing.kind] : "New entry"}</h2>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}>
+            <X size={22} aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={save} className="sheet-body">
+          {!existing && (
+            <div className="segmented" role="group" aria-label="Kind of entry">
+              {KINDS.map((k) => (
+                <button key={k} type="button" className={k === kind ? "seg on" : "seg"} aria-pressed={k === kind} onClick={() => setKind(k)}>
+                  {KIND_LABELS[k]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <label className="field">
+            <span>Title</span>
+            <input type="text" value={title} maxLength={200} autoFocus={!existing} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+
+          <label className="field">
+            <span>Area</span>
+            <select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+              <option value="">No area</option>
+              {ledger.areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {(timed || kind === "milestone") && (
+            <div className="field-row">
+              <label className="field full">
+                <span>Date</span>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              {timed && (
+                <>
+                  <label className="field half">
+                    <span>Start</span>
+                    <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+                  </label>
+                  <label className="field half">
+                    <span>End</span>
+                    <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+                  </label>
+                </>
+              )}
+            </div>
+          )}
+
+          {kind === "task" && (
+            <div className="field-row">
+              <label className="field grow">
+                <span>Priority</span>
+                <select value={flag} onChange={(e) => setFlag(e.target.value as PriorityFlag | "")}>
+                  <option value="">None</option>
+                  {FLAG_ORDER.map((f) => (
+                    <option key={f} value={f}>
+                      {FLAG_LABELS[f]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field grow">
+                <span>Due date</span>
+                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </label>
+            </div>
+          )}
+          {kind === "task" && flag === "delegated" && (
+            <label className="field">
+              <span>Delegated to</span>
+              <input type="text" value={delegatedTo} onChange={(e) => setDelegatedTo(e.target.value)} />
+            </label>
+          )}
+
+          {kind === "appointment" && (
+            <div className="field-row">
+              <label className="field grow">
+                <span>Person</span>
+                <input type="text" value={person} onChange={(e) => setPerson(e.target.value)} />
+              </label>
+              <label className="field grow">
+                <span>Location</span>
+                <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
+              </label>
+            </div>
+          )}
+
+          <label className="field">
+            <span>Notes</span>
+            <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </label>
+
+          {existing && existing.kind !== "milestone" && (
+            <section className="time-box" aria-label="Time recorded">
+              <div className="time-head">
+                <span>Time recorded</span>
+                <strong>{fmtDuration(sumMinutes(actual))}</strong>
+              </div>
+              {actual.length === 0 && <p className="empty small">None yet.</p>}
+              {actual.map((b) => (
+                <div key={b.id} className="time-row">
+                  <span>
+                    {fmtShortDate(isoToLocalDate(b.starts_at))} · {fmtClock(b.starts_at)} to {b.ends_at ? fmtClock(b.ends_at) : "now"}
+                  </span>
+                  <span className="time-len">{b.ends_at ? fmtDuration(blockMinutes(b)) : "running"}</span>
+                  <button type="button" className="icon-btn" aria-label="Remove this time" onClick={() => void ledger.deleteBlock(b.id)}>
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+              <div className="field-row tight">
+                <label className="field full">
+                  <span>Date</span>
+                  <input type="date" value={addDate} onChange={(e) => setAddDate(e.target.value)} />
+                </label>
+                <label className="field half">
+                  <span>Start</span>
+                  <input type="time" value={addStart} onChange={(e) => setAddStart(e.target.value)} />
+                </label>
+                <label className="field half">
+                  <span>End</span>
+                  <input type="time" value={addEnd} onChange={(e) => setAddEnd(e.target.value)} />
+                </label>
+              </div>
+              <button type="button" className="btn small" onClick={() => void addTime()}>
+                Add this time
+              </button>
+            </section>
+          )}
+
+          {formError && (
+            <p className="form-error" role="alert">
+              {formError}
+            </p>
+          )}
+
+          <div className="sheet-actions">
+            <button className="btn primary grow" type="submit" disabled={busy}>
+              {busy ? "Saving…" : existing ? "Save changes" : "Add"}
+            </button>
+            {existing && existing.kind !== "milestone" && existing.kind !== "log" && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void (isRunningHere ? ledger.stopTimer() : ledger.startTimer(existing.id))}
+              >
+                {isRunningHere ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                {isRunningHere ? "Stop" : "Start timer"}
+              </button>
+            )}
+          </div>
+
+          {existing && (
+            <div className="sheet-actions">
+              {existing.kind !== "log" && (
+                <button
+                  type="button"
+                  className="btn grow"
+                  onClick={async () => {
+                    if (await ledger.setDone(existing.id, !existing.done)) onClose();
+                  }}
+                >
+                  {existing.done ? "Reopen" : "Mark done"}
+                </button>
+              )}
+              {confirmDelete ? (
+                <button
+                  type="button"
+                  className="btn danger"
+                  onClick={async () => {
+                    if (await ledger.deleteCommitment(existing.id)) onClose();
+                  }}
+                >
+                  Confirm delete
+                </button>
+              ) : (
+                <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
+                  <Trash2 size={16} aria-hidden="true" /> Delete
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+}
