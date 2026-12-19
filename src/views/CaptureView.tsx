@@ -18,9 +18,20 @@ interface Recognizer {
   interimResults: boolean;
   onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
+}
+
+/** Why the microphone stopped, in plain words. */
+function micProblem(code: string): string {
+  const fallback = " You can still type below, or use the microphone on your keyboard.";
+  if (code === "not-allowed" || code === "service-not-allowed")
+    return "The microphone is blocked for this site. Allow it in the browser's site settings (the icon beside the address), then try again." + fallback;
+  if (code === "audio-capture") return "No microphone was found on this device." + fallback;
+  if (code === "network") return "This browser couldn't reach its speech service." + fallback;
+  if (code === "language-not-supported") return "This browser can't take dictation in this language." + fallback;
+  return "Dictation isn't working in this browser." + fallback;
 }
 
 function newRecognizer(): Recognizer | null {
@@ -78,10 +89,20 @@ export default function CaptureView({ onBack, onEntry, onExpense }: Props) {
       if (heard.trim()) setSaid((text) => `${text}${text && !text.endsWith(" ") ? " " : ""}${heard.trim()}`);
     };
     r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+    r.onerror = (event) => {
+      setListening(false);
+      // "aborted" and "no-speech" are ordinary endings, not faults.
+      if (event.error && event.error !== "aborted" && event.error !== "no-speech") setProblem(micProblem(event.error));
+    };
     recognizer.current = r;
+    setProblem(null);
     setListening(true);
-    r.start();
+    try {
+      r.start();
+    } catch {
+      setListening(false);
+      setProblem(micProblem(""));
+    }
   };
 
   const sort = async () => {
