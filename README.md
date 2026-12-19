@@ -1,4 +1,4 @@
-# ClearView Journal — Phase 1
+# ClearView Journal — Phases 1 and 2
 
 Calendar and time on one ledger. Phase 1 delivers: sign-in, the Today screen, quick add,
 one entry sheet for tasks / appointments / milestones / time logs, the timer, areas,
@@ -67,7 +67,33 @@ npm test
 npm run build
 ```
 
-## Not in Phase 1
+## Phase 2 (added December 2026)
 
-Week / Year plan / Tasks screens, tags, search, Outlook buttons (Phase 2); expenses (Phase 3);
-reports and backup (Phase 4); Claude capture (Phase 5); repeating entries and Outlook import (Phase 6).
+| Path | Change | Purpose |
+|---|---|---|
+| `supabase/migrations/002_tags.sql` | NEW | `tags` and `commitment_tags`, owner-only security |
+| `src/lib/outlook.ts` | NEW | Calendar file, Outlook-web link, and plain text for an entry |
+| `src/lib/display.ts`, `src/lib/now.ts` | NEW | Shared row wording; shared clock |
+| `src/lib/phase2.test.ts` | NEW | Tests for week, year plan, tiers, search, Outlook hand-off |
+| `src/components/TagPicker.tsx`, `TaskRow.tsx` | NEW | Tag type-ahead; shared task row |
+| `src/views/WeekView.tsx`, `YearView.tsx`, `TasksView.tsx`, `SearchView.tsx` | NEW | The four new screens |
+| `src/lib/store.tsx`, `ledger.ts`, `dates.ts`, `types.ts` | REPLACEMENT | Tags, paged loading (13 months), week/year/search math |
+| `src/App.tsx`, `src/views/TodayView.tsx`, `SettingsView.tsx`, `src/components/EntrySheet.tsx`, `src/styles.css` | REPLACEMENT | Five-item navigation, tags, Outlook buttons |
+
+**Deployment sequence for Phase 2:** run `002_tags.sql` in Supabase first, then deploy the code. The migration only adds tables, so the Phase 1 app keeps working in between.
+
+**Phase 2 test checklist**
+
+- [ ] Week: seven days, planned and actual hours at the top; tap a day to open it in Today
+- [ ] Year: twelve months July to June; switch to Calendar year; add a milestone
+- [ ] Tasks: grouped by priority; a hard deadline demands a due date; overdue shows in red
+- [ ] Open an entry, type a new tag, press Enter, save; the tag shows on the row as #tag
+- [ ] Tasks: filter by a tag
+- [ ] Search: find an entry by a word in its title, person, place, notes or tag
+- [ ] Open an appointment: Outlook web opens a prefilled event; Calendar file downloads; Copy as text pastes cleanly
+- [ ] After any of the three, the entry shows "Sent" with the date
+- [ ] Settings (gear on Today): rename, recolor and delete a tag
+
+## Not yet built
+
+Expenses (Phase 3); reports and backup (Phase 4); Claude capture (Phase 5); repeating entries and Outlook import (Phase 6).

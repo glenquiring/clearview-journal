@@ -1,13 +1,27 @@
-// Path: src/App.tsx   Change type: NEW
+// Path: src/App.tsx   Change type: REPLACEMENT (Phase 2: Week, Year, Tasks and Search screens)
 import { Session } from "@supabase/supabase-js";
-import { CalendarDays, Settings as SettingsIcon, X } from "lucide-react";
+import { CalendarDays, CalendarRange, CheckSquare, Flag, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
+import { localDateStr } from "./lib/dates";
 import { LedgerProvider, useLedger } from "./lib/store";
 import { isConfigured, supabase } from "./lib/supabase";
 import LoginView from "./views/LoginView";
+import SearchView from "./views/SearchView";
 import SettingsView from "./views/SettingsView";
+import TasksView from "./views/TasksView";
 import TodayView from "./views/TodayView";
+import WeekView from "./views/WeekView";
+import YearView from "./views/YearView";
+
+type View = "today" | "week" | "year" | "tasks" | "search" | "settings";
+const NAV = [
+  { view: "today", label: "Today", Icon: CalendarDays },
+  { view: "week", label: "Week", Icon: CalendarRange },
+  { view: "year", label: "Year", Icon: Flag },
+  { view: "tasks", label: "Tasks", Icon: CheckSquare },
+  { view: "search", label: "Search", Icon: Search },
+] as const;
 
 export default function App() {
   // undefined = still checking; null = signed out.
@@ -42,7 +56,9 @@ export default function App() {
 
 function Shell({ email }: { email: string }) {
   const ledger = useLedger();
-  const [view, setView] = useState<"today" | "settings">("today");
+  const [view, setView] = useState<View>("today");
+  // The day in focus, shared by Today and Week.
+  const [day, setDay] = useState(() => localDateStr());
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
 
   if (ledger.loading) return <main className="center-page muted">Loading your journal…</main>;
@@ -67,18 +83,39 @@ function Shell({ email }: { email: string }) {
       )}
 
       <div className="screen">
-        {view === "today" ? <TodayView onOpen={setSheet} /> : <SettingsView email={email} />}
+        {view === "today" && <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} />}
+        {view === "week" && (
+          <WeekView
+            day={day}
+            setDay={setDay}
+            onOpen={setSheet}
+            onPickDay={(d) => {
+              setDay(d);
+              setView("today");
+            }}
+          />
+        )}
+        {view === "year" && <YearView onOpen={setSheet} />}
+        {view === "tasks" && <TasksView onOpen={setSheet} />}
+        {view === "search" && <SearchView onOpen={setSheet} />}
+        {view === "settings" && <SettingsView email={email} onBack={() => setView("today")} />}
       </div>
 
       <nav className="bottom-nav" aria-label="Main">
-        <button className={view === "today" ? "nav-btn on" : "nav-btn"} onClick={() => setView("today")}>
-          <CalendarDays size={22} aria-hidden="true" />
-          Today
-        </button>
-        <button className={view === "settings" ? "nav-btn on" : "nav-btn"} onClick={() => setView("settings")}>
-          <SettingsIcon size={22} aria-hidden="true" />
-          Settings
-        </button>
+        {NAV.map(({ view: target, label, Icon }) => (
+          <button
+            key={target}
+            className={view === target ? "nav-btn on" : "nav-btn"}
+            aria-current={view === target ? "page" : undefined}
+            onClick={() => {
+              if (target === "today" && view === "today") setDay(localDateStr());
+              setView(target);
+            }}
+          >
+            <Icon size={22} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </nav>
 
       {sheet && <EntrySheet target={sheet} onClose={() => setSheet(null)} />}

@@ -1,10 +1,11 @@
-// Path: src/views/SettingsView.tsx   Change type: NEW
-import { Trash2 } from "lucide-react";
+// Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 2: tags, back button)
+import { ChevronLeft, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useLedger } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import { AREA_COLORS, areaVar, THEME_NAMES, THEMES } from "../lib/themes";
-import { Area, AreaColor } from "../lib/types";
+import { tagUsage } from "../lib/ledger";
+import { Area, AreaColor, Tag } from "../lib/types";
 
 const COLOR_LABELS: Record<AreaColor, string> = {
   primary: "Main",
@@ -15,7 +16,7 @@ const COLOR_LABELS: Record<AreaColor, string> = {
   sky: "Sky",
 };
 
-export default function SettingsView({ email }: { email: string }) {
+export default function SettingsView({ email, onBack }: { email: string; onBack: () => void }) {
   const ledger = useLedger();
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState<AreaColor>("rose");
@@ -31,8 +32,11 @@ export default function SettingsView({ email }: { email: string }) {
       <header className="day-head">
         <div>
           <div className="eyebrow">Settings</div>
-          <h1>Appearance and areas</h1>
+          <h1>Appearance and lists</h1>
         </div>
+        <button className="btn small" onClick={onBack}>
+          <ChevronLeft size={18} aria-hidden="true" /> Back
+        </button>
       </header>
 
       <section aria-labelledby="themes-h">
@@ -89,6 +93,20 @@ export default function SettingsView({ email }: { email: string }) {
         </form>
       </section>
 
+      <section aria-labelledby="tags-h">
+        <h2 id="tags-h">Tags</h2>
+        <p className="muted">Create tags while adding an entry. Deleting a tag removes it from its entries; the entries stay.</p>
+        {ledger.tags.length === 0 ? (
+          <p className="empty">No tags yet.</p>
+        ) : (
+          <ul className="list">
+            {ledger.tags.map((t) => (
+              <TagRow key={t.id} tag={t} uses={tagUsage(ledger.links).get(t.id) ?? 0} />
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="account-h">
         <h2 id="account-h">Account</h2>
         <div className="card pad account">
@@ -97,7 +115,7 @@ export default function SettingsView({ email }: { email: string }) {
             Sign out
           </button>
         </div>
-        <p className="muted small">ClearView Journal · Phase 1</p>
+        <p className="muted small">ClearView Journal · Phase 2</p>
       </section>
     </div>
   );
@@ -143,6 +161,42 @@ function AreaRow({ area }: { area: Area }) {
         </button>
       ) : (
         <button className="icon-btn" aria-label={`Delete area ${area.name}`} onClick={() => setConfirm(true)}>
+          <Trash2 size={18} aria-hidden="true" />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
+  const ledger = useLedger();
+  const [name, setName] = useState(tag.name);
+  const [confirm, setConfirm] = useState(false);
+
+  const rename = () => {
+    const next = name.trim();
+    if (!next) return setName(tag.name);
+    if (next !== tag.name) void ledger.updateTag(tag.id, { name: next }).then((ok) => !ok && setName(tag.name));
+  };
+
+  return (
+    <li className="row area-row">
+      <span className="dot big" style={{ background: areaVar(tag.color) }} aria-hidden="true" />
+      <input className="grow" type="text" aria-label={`Name of tag ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
+      <span className="row-meta count">{uses}</span>
+      <select aria-label={`Color of tag ${tag.name}`} value={tag.color} onChange={(e) => void ledger.updateTag(tag.id, { color: e.target.value as AreaColor })}>
+        {AREA_COLORS.map((c) => (
+          <option key={c} value={c}>
+            {COLOR_LABELS[c]}
+          </option>
+        ))}
+      </select>
+      {confirm ? (
+        <button className="btn danger small" onClick={() => void ledger.deleteTag(tag.id)}>
+          Confirm
+        </button>
+      ) : (
+        <button className="icon-btn" aria-label={`Delete tag ${tag.name}`} onClick={() => setConfirm(true)}>
           <Trash2 size={18} aria-hidden="true" />
         </button>
       )}

@@ -1,40 +1,33 @@
-// Path: src/views/TodayView.tsx   Change type: NEW
+// Path: src/views/TodayView.tsx   Change type: REPLACEMENT (Phase 2: shared rows, tags, day set by the shell)
 // A view of the ledger for one day. It holds no ledger data of its own.
 
-import { Check, ChevronLeft, ChevronRight, Play, Plus, Square } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Play, Plus, Settings as SettingsIcon, Square } from "lucide-react";
+import { FormEvent, useState } from "react";
 import { SheetTarget } from "../components/EntrySheet";
+import TaskRow from "../components/TaskRow";
 import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
-import { blockMinutes, buildAgenda, daysOverdue, openTasks, runningBlock, upcomingMilestones } from "../lib/ledger";
+import { useDisplay } from "../lib/display";
+import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones } from "../lib/ledger";
+import { useNow } from "../lib/now";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
-import { Area, Commitment, FLAG_LABELS } from "../lib/types";
 
-/** Current time, refreshed every second while a timer runs, otherwise twice a minute. */
-function useNow(fast: boolean): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), fast ? 1000 : 30_000);
-    return () => window.clearInterval(id);
-  }, [fast]);
-  return now;
+interface Props {
+  day: string;
+  setDay: (day: string) => void;
+  onOpen: (target: SheetTarget) => void;
+  onSettings: () => void;
 }
 
-export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) => void }) {
+export default function TodayView({ day, setDay, onOpen, onSettings }: Props) {
   const ledger = useLedger();
-  const { areas, blocks, settings } = ledger;
+  const { areas, blocks, settings, visible } = ledger;
+  const { meta, areaColor } = useDisplay();
   const running = runningBlock(blocks);
   const now = useNow(Boolean(running));
   const today = localDateStr(now);
-  const [day, setDay] = useState(today);
   const [quick, setQuick] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
-  const visible = useMemo(
-    () => ledger.commitments.filter((c) => !c.area_id || !settings.hidden_area_ids.includes(c.area_id)),
-    [ledger.commitments, settings.hidden_area_ids],
-  );
 
   const agenda = buildAgenda(visible, blocks, day, now);
   const tasks = openTasks(visible);
@@ -52,9 +45,6 @@ export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) =>
     if (ok) setQuick("");
     setBusy(false);
   };
-
-  const meta = (c: Commitment, extra: string[] = []) =>
-    [areaName(areaById, c), c.person, c.location, ...extra].filter(Boolean).join(" · ");
 
   return (
     <div className="today">
@@ -74,6 +64,9 @@ export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) =>
           )}
           <button className="icon-btn" aria-label="Next day" onClick={() => setDay(addDays(day, 1))}>
             <ChevronRight size={22} aria-hidden="true" />
+          </button>
+          <button className="icon-btn" aria-label="Settings" onClick={onSettings}>
+            <SettingsIcon size={22} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -161,7 +154,7 @@ export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) =>
                         {fmtClock(row.anchor.starts_at)}
                         <span>{row.anchor.ends_at ? fmtClock(row.anchor.ends_at) : "now"}</span>
                       </span>
-                      <span className="bar" style={{ background: areaColor(areaById, c) }} aria-hidden="true" />
+                      <span className="bar" style={{ background: areaColor(c) }} aria-hidden="true" />
                       <span className="row-text">
                         <span className="row-title">{c.title}</span>
                         <span className="row-meta">{meta(c, extra)}</span>
@@ -189,40 +182,9 @@ export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) =>
             <p className="empty">No open tasks.</p>
           ) : (
             <ul className="list">
-              {tasks.map((t) => {
-                const overdue = daysOverdue(t, today);
-                const due = t.due_date
-                  ? overdue > 0
-                    ? `${overdue} day${overdue === 1 ? "" : "s"} overdue`
-                    : `due ${fmtShortDate(t.due_date)}`
-                  : "";
-                const isRunning = running?.commitment_id === t.id;
-                return (
-                  <li key={t.id} className="row">
-                    <button className="icon-btn" aria-label={`Mark done: ${t.title}`} onClick={() => void ledger.setDone(t.id, true)}>
-                      <span className="checkbox" aria-hidden="true">
-                        <Check size={14} />
-                      </span>
-                    </button>
-                    <button className="row-main" onClick={() => onOpen({ mode: "edit", id: t.id })}>
-                      <span className="row-text">
-                        <span className="row-title regular">{t.title}</span>
-                        <span className="row-meta">{meta(t, [due, t.delegated_to ? `to ${t.delegated_to}` : ""])}</span>
-                      </span>
-                    </button>
-                    {overdue > 0 ? (
-                      <span className="pill warn">Overdue</span>
-                    ) : (
-                      t.priority_flag && <span className="pill">{FLAG_LABELS[t.priority_flag]}</span>
-                    )}
-                    {!isRunning && (
-                      <button className="icon-btn" aria-label={`Start timer: ${t.title}`} onClick={() => void ledger.startTimer(t.id)}>
-                        <Play size={20} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
+              {tasks.map((t) => (
+                <TaskRow key={t.id} task={t} today={today} onOpen={(id) => onOpen({ mode: "edit", id })} />
+              ))}
             </ul>
           )}
 
@@ -239,15 +201,6 @@ export default function TodayView({ onOpen }: { onOpen: (target: SheetTarget) =>
       </div>
     </div>
   );
-}
-
-function areaName(areaById: Map<string, Area>, c: Commitment): string {
-  return (c.area_id && areaById.get(c.area_id)?.name) || "";
-}
-
-function areaColor(areaById: Map<string, Area>, c: Commitment): string {
-  const area = c.area_id ? areaById.get(c.area_id) : undefined;
-  return area ? areaVar(area.color) : "var(--line)";
 }
 
 function countdown(days: number): string {

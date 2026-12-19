@@ -1,4 +1,4 @@
-// Path: src/lib/ledger.ts   Change type: NEW
+// Path: src/lib/ledger.ts   Change type: REPLACEMENT (Phase 2 additions at the end)
 // Pure ledger math. Every number the app shows is derived here from
 // commitments and time blocks; nothing is stored as a total.
 
@@ -106,4 +106,103 @@ export function upcomingMilestones(commitments: Commitment[], fromDay: string): 
   return commitments
     .filter((c) => c.kind === "milestone" && !c.done && c.due_date !== null && c.due_date >= fromDay)
     .sort((a, b) => (a.due_date as string).localeCompare(b.due_date as string));
+}
+
+// ---------------------------------------------------------------
+// Phase 2: week, year plan, tasks by priority, tags, search
+// ---------------------------------------------------------------
+
+/** Minutes of one kind of block that start on a local day. */
+export function minutesOnDay(blocks: TimeBlock[], day: string, kind: TimeBlock["kind"], now: Date = new Date()): number {
+  return sumMinutes(blocks.filter((b) => b.kind === kind && isoToLocalDate(b.starts_at) === day), now);
+}
+
+/** Milestones and dated tasks that fall on a local day. */
+export function dueOn(commitments: Commitment[], day: string): Commitment[] {
+  return commitments
+    .filter((c) => c.due_date === day && (c.kind === "milestone" || c.kind === "task"))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
+}
+
+export type YearMode = "fiscal" | "calendar";
+
+/** The plan year a date belongs to. A fiscal year is named for the calendar year it starts in (July). */
+export function planYearOf(dateStr: string, mode: YearMode): number {
+  const [y, m] = dateStr.split("-").map(Number);
+  return mode === "fiscal" && m < 7 ? y - 1 : y;
+}
+
+/** The twelve months of a plan year as { year, month } with a 0-based month. */
+export function planMonths(startYear: number, mode: YearMode): { year: number; month: number }[] {
+  const first = mode === "fiscal" ? 6 : 0;
+  return Array.from({ length: 12 }, (_, i) => {
+    const index = first + i;
+    return { year: startYear + Math.floor(index / 12), month: index % 12 };
+  });
+}
+
+/** Tasks in priority tiers, in order; a task with no flag sits with Annual plan. */
+export function tasksByTier(tasks: Commitment[]): { flag: NonNullable<Commitment["priority_flag"]>; tasks: Commitment[] }[] {
+  return FLAG_ORDER.map((flag) => ({
+    flag,
+    tasks: sortTasks(tasks.filter((t) => (t.priority_flag ?? "annual_plan") === flag)),
+  })).filter((group) => group.tasks.length > 0);
+}
+
+/** How many commitments carry each tag. */
+export function tagUsage(links: { tag_id: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const link of links) counts.set(link.tag_id, (counts.get(link.tag_id) ?? 0) + 1);
+  return counts;
+}
+
+/** The local date that best places a commitment in time: its plan, else its due date, else its first actual time, else when it was created. */
+export function commitmentDate(c: Commitment, blocks: TimeBlock[]): string {
+  const own = blocksOf(blocks, c.id);
+  const planned = own.find((b) => b.kind === "planned");
+  if (planned) return isoToLocalDate(planned.starts_at);
+  if (c.due_date) return c.due_date;
+  if (own[0]) return isoToLocalDate(own[0].starts_at);
+  return isoToLocalDate(c.created_at);
+}
+
+export interface SearchFilters {
+  text: string;
+  kind: Commitment["kind"] | "";
+  areaId: string;
+  tagId: string;
+  status: "open" | "done" | "all";
+}
+
+/** Commitments matching every filter, newest first. Every word typed must appear somewhere in the entry. */
+export function searchCommitments(
+  commitments: Commitment[],
+  blocks: TimeBlock[],
+  links: { commitment_id: string; tag_id: string }[],
+  tagNames: Map<string, string>,
+  filters: SearchFilters,
+): Commitment[] {
+  const words = filters.text.toLowerCase().split(/\s+/).filter(Boolean);
+  const tagsOf = new Map<string, string[]>();
+  for (const link of links) {
+    const list = tagsOf.get(link.commitment_id) ?? [];
+    list.push(link.tag_id);
+    tagsOf.set(link.commitment_id, list);
+  }
+  return commitments
+    .filter((c) => {
+      if (filters.kind && c.kind !== filters.kind) return false;
+      if (filters.areaId && c.area_id !== filters.areaId) return false;
+      if (filters.status === "open" && c.done) return false;
+      if (filters.status === "done" && !c.done) return false;
+      const tagIds = tagsOf.get(c.id) ?? [];
+      if (filters.tagId && !tagIds.includes(filters.tagId)) return false;
+      if (words.length === 0) return true;
+      const haystack = [c.title, c.person, c.location, c.notes, c.delegated_to, ...tagIds.map((id) => tagNames.get(id))]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return words.every((w) => haystack.includes(w));
+    })
+    .sort((a, b) => commitmentDate(b, blocks).localeCompare(commitmentDate(a, blocks)));
 }

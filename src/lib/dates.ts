@@ -1,4 +1,4 @@
-// Path: src/lib/dates.ts   Change type: NEW
+// Path: src/lib/dates.ts   Change type: REPLACEMENT (Phase 2: adds week and month helpers)
 // All calendar-day logic uses the device's LOCAL date. Never derive a day
 // from toISOString(): that is UTC and rolls to "tomorrow" in the afternoon
 // in California (the Time Journal date bug).
@@ -77,4 +77,24 @@ export function fmtLongDate(dateStr: string): string {
 
 export function fmtShortDate(dateStr: string): string {
   return parseLocalDate(dateStr).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The Sunday that starts the week containing `dateStr`. */
+export function weekStart(dateStr: string): string {
+  return addDays(dateStr, -parseLocalDate(dateStr).getDay());
+}
+
+/** "Mon 21" for a day heading. */
+export function fmtWeekday(dateStr: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+}
+
+/** "December 2026" from a year and a 0-based month. */
+export function fmtMonthYear(year: number, month: number): string {
+  return new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+/** "YYYY-MM" key for a year and 0-based month, matching the start of a YYYY-MM-DD date. */
+export function monthKey(year: number, month: number): string {
+  return `${year}-${pad(month + 1)}`;
 }

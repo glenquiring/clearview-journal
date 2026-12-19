@@ -1,4 +1,4 @@
-// Path: src/lib/store.tsx   Change type: NEW
+// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 2: tags, Outlook marker, paged loading)
 // The one place that reads and writes the ledger. Views never talk to
 // Supabase directly and never keep their own copy of ledger data.
 
@@ -6,15 +6,19 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { blocksOf, runningBlock } from "./ledger";
 import { supabase } from "./supabase";
 import { applyTheme, isThemeName } from "./themes";
-import { Area, AreaColor, Commitment, CommitmentKind, PriorityFlag, Settings, ThemeName, TimeBlock } from "./types";
+import { Area, AreaColor, Commitment, CommitmentKind, PriorityFlag, Settings, Tag, TagLink, ThemeName, TimeBlock } from "./types";
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
   "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
-const CACHE_KEY = "cj_cache_v1";
+const TAG_COLS = "id,name,color";
+const LINK_COLS = "commitment_id,tag_id";
+const CACHE_KEY = "cj_cache_v2";
 /** Finished work older than this is not loaded onto the device. */
-const HISTORY_DAYS = 60;
+const HISTORY_DAYS = 400;
+/** Supabase returns at most this many rows per request, so longer lists are read in pages. */
+const PAGE = 1000;
 
 const DEFAULT_AREAS: { name: string; color: AreaColor }[] = [
   { name: "Work", color: "primary" },
@@ -42,12 +46,16 @@ export interface CommitmentInput {
   planned?: Span;
   /** Time log: the actual block. */
   actual?: Span;
+  /** Tags on the commitment; omitted means leave them as they are. */
+  tag_ids?: string[];
 }
 
 interface Snapshot {
   areas: Area[];
   commitments: Commitment[];
   blocks: TimeBlock[];
+  tags: Tag[];
+  links: TagLink[];
   settings: Settings;
 }
 
@@ -56,6 +64,8 @@ interface LedgerContext extends Snapshot {
   /** True when showing the last copy saved on this device because the server could not be reached. */
   offline: boolean;
   error: string | null;
+  /** Commitments in areas that are not hidden. Views read this, not `commitments`. */
+  visible: Commitment[];
   clearError: () => void;
   reload: () => Promise<void>;
   addCommitment: (input: CommitmentInput) => Promise<boolean>;
@@ -71,6 +81,11 @@ interface LedgerContext extends Snapshot {
   deleteArea: (id: string) => Promise<boolean>;
   setTheme: (theme: ThemeName) => Promise<boolean>;
   toggleAreaHidden: (areaId: string) => Promise<boolean>;
+  markSentToOutlook: (id: string) => Promise<boolean>;
+  /** Creates a tag, or returns the existing one with that name. */
+  addTag: (name: string, color?: AreaColor) => Promise<Tag | null>;
+  updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color">>) => Promise<boolean>;
+  deleteTag: (id: string) => Promise<boolean>;
 }
 
 const Ctx = createContext<LedgerContext | null>(null);
@@ -85,6 +100,8 @@ const EMPTY: Snapshot = {
   areas: [],
   commitments: [],
   blocks: [],
+  tags: [],
+  links: [],
   settings: { theme: "navy", hidden_area_ids: [] },
 };
 
@@ -106,6 +123,21 @@ function message(e: unknown): string {
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
   return result.data as T;
+}
+
+interface Page {
+  data: unknown;
+  error: { message: string } | null;
+}
+
+/** Reads every row of a query, a page at a time. `build` must return a fresh, ordered query each call. */
+async function fetchAll<T>(build: () => { range: (from: number, to: number) => PromiseLike<Page> }): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = unwrap(await build().range(from, from + PAGE - 1)) as T[];
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
 }
 
 const blank = (s: string | null | undefined): string | null => {
@@ -136,15 +168,18 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
     try {
-      const [a, c, b, s] = await Promise.all([
+      const [a, commitments, blocks, t, links, s] = await Promise.all([
         supabase.from("areas").select(AREA_COLS).order("sort_order").order("name"),
-        supabase.from("commitments").select(COMMITMENT_COLS).or(`done.eq.false,updated_at.gte."${since}"`),
-        supabase.from("time_blocks").select(BLOCK_COLS).gte("starts_at", since),
+        fetchAll<Commitment>(() =>
+          supabase.from("commitments").select(COMMITMENT_COLS).or(`done.eq.false,updated_at.gte."${since}"`).order("id"),
+        ),
+        fetchAll<TimeBlock>(() => supabase.from("time_blocks").select(BLOCK_COLS).gte("starts_at", since).order("id")),
+        supabase.from("tags").select(TAG_COLS).order("name"),
+        fetchAll<TagLink>(() => supabase.from("commitment_tags").select(LINK_COLS).order("commitment_id").order("tag_id")),
         supabase.from("settings").select("theme,hidden_area_ids").maybeSingle(),
       ]);
       let areas = unwrap(a) as Area[];
-      const commitments = unwrap(c) as Commitment[];
-      const blocks = unwrap(b) as TimeBlock[];
+      const tags = unwrap(t) as Tag[];
       let settings = unwrap(s) as Settings | null;
 
       // First sign-in: create the starting areas and the settings row.
@@ -161,7 +196,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       }
       if (!isThemeName(settings.theme)) settings = { ...settings, theme: "navy" };
 
-      setData({ areas, commitments, blocks, settings });
+      setData({ areas, commitments, blocks, tags, links, settings });
       setOffline(false);
     } catch (e) {
       const cached = readCache();
@@ -252,6 +287,33 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       putBlock(row);
     };
 
+    /** Makes a commitment's tags exactly `tagIds`, adding and removing only what changed. */
+    const syncTags = async (commitmentId: string, tagIds: string[]) => {
+      const current = data.links.filter((l) => l.commitment_id === commitmentId).map((l) => l.tag_id);
+      const added = tagIds.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !tagIds.includes(id));
+      if (removed.length > 0) {
+        unwrap(await supabase.from("commitment_tags").delete().eq("commitment_id", commitmentId).in("tag_id", removed).select(LINK_COLS));
+      }
+      if (added.length > 0) {
+        unwrap(
+          await supabase
+            .from("commitment_tags")
+            .insert(added.map((tag_id) => ({ commitment_id: commitmentId, tag_id })))
+            .select(LINK_COLS),
+        );
+      }
+      if (added.length + removed.length > 0) {
+        setData((d) => ({
+          ...d,
+          links: [
+            ...d.links.filter((l) => l.commitment_id !== commitmentId || !removed.includes(l.tag_id)),
+            ...added.map((tag_id) => ({ commitment_id: commitmentId, tag_id })),
+          ],
+        }));
+      }
+    };
+
     const saveSettings = async (patch: Partial<Settings>) => {
       const row = unwrap(
         await supabase
@@ -265,6 +327,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
     return {
       ...data,
+      visible: data.commitments.filter((c) => !c.area_id || !data.settings.hidden_area_ids.includes(c.area_id)),
       loading,
       offline,
       error,
@@ -288,6 +351,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           try {
             if (input.planned) await insertBlock(row.id, "planned", input.planned.start, input.planned.end);
             if (input.actual) await insertBlock(row.id, "actual", input.actual.start, input.actual.end);
+            if (input.tag_ids && input.tag_ids.length > 0) await syncTags(row.id, input.tag_ids);
           } catch (e) {
             // Never leave an appointment or log behind without its time.
             await supabase.from("commitments").delete().eq("id", row.id);
@@ -302,6 +366,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             await supabase.from("commitments").update(commitmentRow(input)).eq("id", id).select(COMMITMENT_COLS).single(),
           ) as Commitment;
           putCommitment(row);
+          if (input.tag_ids) await syncTags(id, input.tag_ids);
           if (input.planned) {
             const existing = blocksOf(data.blocks, id, "planned")[0];
             if (existing) {
@@ -327,6 +392,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             ...d,
             commitments: d.commitments.filter((c) => c.id !== id),
             blocks: d.blocks.filter((b) => b.commitment_id !== id),
+            links: d.links.filter((l) => l.commitment_id !== id),
           }));
         }),
 
@@ -425,6 +491,46 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         setData((d) => ({ ...d, settings: { ...d.settings, hidden_area_ids: next } }));
         return run(() => saveSettings({ hidden_area_ids: next }));
       },
+
+      markSentToOutlook: (id) =>
+        run(async () => {
+          const row = unwrap(
+            await supabase
+              .from("commitments")
+              .update({ sent_to_outlook_at: new Date().toISOString() })
+              .eq("id", id)
+              .select(COMMITMENT_COLS)
+              .single(),
+          ) as Commitment;
+          putCommitment(row);
+        }),
+
+      addTag: async (name, color = "sky") => {
+        const clean = name.trim();
+        if (!clean) return null;
+        const existing = data.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase());
+        if (existing) return existing;
+        try {
+          const row = unwrap(await supabase.from("tags").insert({ name: clean, color }).select(TAG_COLS).single()) as Tag;
+          setData((d) => ({ ...d, tags: [...d.tags, row].sort((a, b) => a.name.localeCompare(b.name)) }));
+          return row;
+        } catch (e) {
+          setError(message(e));
+          return null;
+        }
+      },
+
+      updateTag: (id, patch) =>
+        run(async () => {
+          const row = unwrap(await supabase.from("tags").update(patch).eq("id", id).select(TAG_COLS).single()) as Tag;
+          setData((d) => ({ ...d, tags: d.tags.map((t) => (t.id === id ? row : t)) }));
+        }),
+
+      deleteTag: (id) =>
+        run(async () => {
+          unwrap(await supabase.from("tags").delete().eq("id", id).select("id"));
+          setData((d) => ({ ...d, tags: d.tags.filter((t) => t.id !== id), links: d.links.filter((l) => l.tag_id !== id) }));
+        }),
     };
   }, [data, loading, offline, error, reload]);
 

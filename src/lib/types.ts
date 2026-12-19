@@ -1,5 +1,5 @@
-// Path: src/lib/types.ts   Change type: NEW
-// The three ledger records for Phase 1 (expense lines arrive in Phase 3).
+// Path: src/lib/types.ts   Change type: REPLACEMENT (Phase 2: adds Tag and TagLink)
+// The ledger records (expense lines arrive in Phase 3).
 
 export type CommitmentKind = "appointment" | "task" | "milestone" | "log";
 export type BlockKind = "planned" | "actual";
@@ -46,6 +46,18 @@ export interface TimeBlock {
   starts_at: string;
   /** ISO timestamp; null only while a timer is running. */
   ends_at: string | null;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+  color: AreaColor;
+}
+
+/** One tag on one commitment. */
+export interface TagLink {
+  commitment_id: string;
+  tag_id: string;
 }
 
 export interface Settings {

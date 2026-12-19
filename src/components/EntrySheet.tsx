@@ -1,14 +1,16 @@
-// Path: src/components/EntrySheet.tsx   Change type: NEW
+// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 2: tags and Outlook hand-off)
 // One sheet for creating and editing every kind of commitment.
 
-import { Play, Square, Trash2, X } from "lucide-react";
+import { CalendarPlus, Copy, Download, Play, Square, Trash2, X } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
 import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
+import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { CommitmentInput, useLedger } from "../lib/store";
 import { CommitmentKind, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, PriorityFlag } from "../lib/types";
+import TagPicker from "./TagPicker";
 
-export type SheetTarget = { mode: "new"; title?: string; day?: string } | { mode: "edit"; id: string };
+export type SheetTarget = { mode: "new"; title?: string; day?: string; kind?: CommitmentKind } | { mode: "edit"; id: string };
 
 const KINDS: CommitmentKind[] = ["task", "appointment", "milestone", "log"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -30,7 +32,7 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
   const times = defaultTimes();
   const startDay = target.mode === "new" && target.day ? target.day : localDateStr();
 
-  const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? "task");
+  const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? (target.mode === "new" ? (target.kind ?? "task") : "task"));
   const [title, setTitle] = useState(existing?.title ?? (target.mode === "new" ? (target.title ?? "") : ""));
   const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (ledger.areas[0]?.id ?? ""));
   const [date, setDate] = useState(planned ? isoToLocalDate(planned.starts_at) : (existing?.due_date ?? startDay));
@@ -42,6 +44,10 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
   const [person, setPerson] = useState(existing?.person ?? "");
   const [location, setLocation] = useState(existing?.location ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
+  const [tagIds, setTagIds] = useState<string[]>(() =>
+    existing ? ledger.links.filter((l) => l.commitment_id === existing.id).map((l) => l.tag_id) : [],
+  );
+  const [handoff, setHandoff] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -75,6 +81,7 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
       due_date: kind === "milestone" ? date : kind === "task" ? dueDate || null : null,
       priority_flag: kind === "task" ? flag || null : null,
       delegated_to: delegatedTo,
+      tag_ids: tagIds,
     };
     if (kind === "milestone" && !date) return setFormError("Pick the milestone's date.");
     if (kind === "task" && flag === "hard_deadline" && !dueDate) return setFormError("A hard deadline needs a due date.");
@@ -99,6 +106,38 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
     if (!(span.end > span.start)) return setFormError("The end time must be after the start time.");
     setFormError(null);
     await ledger.addActual(existing.id, span);
+  };
+
+  // Outlook hand-off works from the saved entry, not from unsaved edits in this sheet.
+  const outlookEvent = existing ? toOutlookEvent(existing, planned) : null;
+  const sent = async (note: string) => {
+    if (!existing) return;
+    setHandoff(note);
+    await ledger.markSentToOutlook(existing.id);
+  };
+  const openOutlookWeb = () => {
+    if (!outlookEvent) return;
+    window.open(toOutlookWebUrl(outlookEvent), "_blank", "noopener");
+    void sent("Opened in Outlook on the web. Press Save there.");
+  };
+  const downloadIcs = () => {
+    if (!outlookEvent) return;
+    const url = URL.createObjectURL(new Blob([toIcs(outlookEvent)], { type: "text/calendar;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = icsFileName(outlookEvent);
+    link.click();
+    URL.revokeObjectURL(url);
+    void sent("Calendar file downloaded. Open it to add it to Outlook.");
+  };
+  const copyText = async () => {
+    if (!outlookEvent) return;
+    try {
+      await navigator.clipboard.writeText(toPlainText(outlookEvent));
+      void sent("Copied. Paste it into Outlook.");
+    } catch {
+      setFormError("This browser didn't allow copying. Try the calendar file instead.");
+    }
   };
 
   return (
@@ -199,10 +238,35 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
             </div>
           )}
 
+          <TagPicker value={tagIds} onChange={setTagIds} />
+
           <label className="field">
             <span>Notes</span>
             <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+
+          {outlookEvent && (
+            <section className="time-box" aria-label="Send to Outlook">
+              <div className="time-head">
+                <span>Send to Outlook</span>
+                {existing?.sent_to_outlook_at && <span>Sent {fmtShortDate(isoToLocalDate(existing.sent_to_outlook_at))}</span>}
+              </div>
+              <div className="sheet-actions">
+                <button type="button" className="btn small" onClick={openOutlookWeb}>
+                  <CalendarPlus size={16} aria-hidden="true" /> Outlook web
+                </button>
+                <button type="button" className="btn small" onClick={downloadIcs}>
+                  <Download size={16} aria-hidden="true" /> Calendar file
+                </button>
+                <button type="button" className="btn small" onClick={() => void copyText()}>
+                  <Copy size={16} aria-hidden="true" /> Copy as text
+                </button>
+              </div>
+              <p className="muted small note" role="status">
+                {handoff ?? "Uses the saved entry. Save changes first if you edited above."}
+              </p>
+            </section>
+          )}
 
           {existing && existing.kind !== "milestone" && (
             <section className="time-box" aria-label="Time recorded">
