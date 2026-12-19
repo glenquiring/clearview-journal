@@ -7,7 +7,7 @@ import { AREA_COLORS, areaVar, THEME_NAMES, THEMES } from "../lib/themes";
 import { backupFileName, countRows, downloadJson, exportBackup, parseBackup, restoreBackup } from "../lib/backup";
 import { fmtRate, parsePositive } from "../lib/expenses";
 import { tagUsage } from "../lib/ledger";
-import { Area, AreaColor, ExpenseCategory, Tag } from "../lib/types";
+import { Area, AreaColor, ExpenseCategory, Tag, TagKind } from "../lib/types";
 
 const COLOR_LABELS: Record<AreaColor, string> = {
   primary: "Main",
@@ -149,19 +149,14 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
         </form>
       </section>
 
-      <section aria-labelledby="tags-h">
-        <h2 id="tags-h">Tags</h2>
-        <p className="muted">Create tags while adding an entry. Deleting a tag removes it from its entries; the entries stay.</p>
-        {ledger.tags.length === 0 ? (
-          <p className="empty">No tags yet.</p>
-        ) : (
-          <ul className="list">
-            {ledger.tags.map((t) => (
-              <TagRow key={t.id} tag={t} uses={tagUsage(ledger.links).get(t.id) ?? 0} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <TagSection
+        kind="category"
+        note="A category says what an entry's time serves, such as a lever, a campaign or a special project. An entry can carry several. Deleting one removes it from its entries; the entries stay."
+      />
+      <TagSection
+        kind="tag"
+        note="A tag says what kind of activity it was, such as donor contact or writing. An entry can carry several. Deleting one removes it from its entries; the entries stay."
+      />
 
       <section aria-labelledby="expenses-h">
         <h2 id="expenses-h">Expenses</h2>
@@ -172,7 +167,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
         <p className="muted small note" role="status">
           {rateNote ?? "You set this. Check the current rate with your finance office."}
         </p>
-        <h3>Categories</h3>
+        <h3>Expense categories</h3>
         <ul className="list">
           {ledger.categories.map((c) => (
             <CategoryRow key={c.id} category={c} />
@@ -274,6 +269,49 @@ function AreaRow({ area }: { area: Area }) {
   );
 }
 
+function TagSection({ kind, note }: { kind: TagKind; note: string }) {
+  const ledger = useLedger();
+  const [name, setName] = useState("");
+  const list = ledger.tags.filter((t) => t.kind === kind);
+  const usage = tagUsage(ledger.links);
+  const title = kind === "category" ? "Categories" : "Tags";
+  const one = kind === "category" ? "category" : "tag";
+  const taken = ledger.tags.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || taken) return;
+    if (await ledger.addTag(name, kind === "category" ? "primary" : "sky", kind)) setName("");
+  };
+
+  return (
+    <section aria-labelledby={kind === "category" ? "categories-h" : "tags-h"}>
+      <h2 id={kind === "category" ? "categories-h" : "tags-h"}>{title}</h2>
+      <p className="muted">{note}</p>
+      {list.length === 0 ? (
+        <p className="empty">No {title.toLowerCase()} yet.</p>
+      ) : (
+        <ul className="list">
+          {list.map((t) => (
+            <TagRow key={t.id} tag={t} uses={usage.get(t.id) ?? 0} />
+          ))}
+        </ul>
+      )}
+      <form className="quick gap-top" onSubmit={(e) => void add(e)}>
+        <input type="text" aria-label={`New ${one} name`} placeholder={`Add a ${one}…`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <button className="btn primary" type="submit" disabled={!name.trim() || Boolean(taken)}>
+          Add
+        </button>
+      </form>
+      {taken && name.trim() !== "" && (
+        <p className="muted small note" role="status">
+          “{taken.name}” is already a {taken.kind === "category" ? "category" : "tag"}.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
   const ledger = useLedger();
   const [name, setName] = useState(tag.name);
@@ -288,9 +326,9 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
   return (
     <li className="row area-row">
       <span className="dot big" style={{ background: areaVar(tag.color) }} aria-hidden="true" />
-      <input className="grow" type="text" aria-label={`Name of tag ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
+      <input className="grow" type="text" aria-label={`Name of ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
       <span className="row-meta count">{uses}</span>
-      <select aria-label={`Color of tag ${tag.name}`} value={tag.color} onChange={(e) => void ledger.updateTag(tag.id, { color: e.target.value as AreaColor })}>
+      <select aria-label={`Color of ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} value={tag.color} onChange={(e) => void ledger.updateTag(tag.id, { color: e.target.value as AreaColor })}>
         {AREA_COLORS.map((c) => (
           <option key={c} value={c}>
             {COLOR_LABELS[c]}
@@ -302,7 +340,7 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
           Confirm
         </button>
       ) : (
-        <button className="icon-btn" aria-label={`Delete tag ${tag.name}`} onClick={() => setConfirm(true)}>
+        <button className="icon-btn" aria-label={`Delete ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} onClick={() => setConfirm(true)}>
           <Trash2 size={18} aria-hidden="true" />
         </button>
       )}

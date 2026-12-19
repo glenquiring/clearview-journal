@@ -53,10 +53,14 @@ export interface TimeBlock {
   ends_at: string | null;
 }
 
+export type TagKind = "tag" | "category";
+
+/** A label on an entry. A category says what the time serves; a tag says what kind of activity it was. */
 export interface Tag {
   id: string;
   name: string;
   color: AreaColor;
+  kind: TagKind;
 }
 
 /** One tag on one commitment. */

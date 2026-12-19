@@ -73,11 +73,21 @@ export interface TimeEntry {
   actualMinutes: number;
 }
 
+/** Actual time for one category, counted two ways. */
+export interface CategoryRow {
+  label: string;
+  /** The full length of every entry that carries the category. */
+  touchedMinutes: number;
+  /** Each entry's length split evenly across its categories, so the column adds up to the total. */
+  allocatedMinutes: number;
+}
+
 export interface TimeReport {
   plannedMinutes: number;
   actualMinutes: number;
   byArea: TimeRow[];
   byTag: TimeRow[];
+  byCategory: CategoryRow[];
   byPerson: TimeRow[];
   /** One row per commitment per day, oldest first. */
   entries: TimeEntry[];
@@ -86,6 +96,8 @@ export interface TimeReport {
 interface Lookups {
   areaName: (c: Commitment) => string;
   tagNames: (c: Commitment) => string[];
+  /** Optional so older callers still work; without it every entry is "No category". */
+  categoryNames?: (c: Commitment) => string[];
   hasTag: (c: Commitment, tagId: string) => boolean;
 }
 
@@ -112,6 +124,7 @@ export function timeReport(
   const byArea = new Map<string, TimeRow>();
   const byTag = new Map<string, TimeRow>();
   const byPerson = new Map<string, TimeRow>();
+  const byCategory = new Map<string, CategoryRow>();
   const entries = new Map<string, TimeEntry>();
   let plannedMinutes = 0;
   let actualMinutes = 0;
@@ -129,6 +142,16 @@ export function timeReport(
     const tags = lookups.tagNames(c);
     for (const tag of tags.length > 0 ? tags : ["No tag"]) addTo(byTag, tag, block.kind, minutes);
     if (c.person) addTo(byPerson, c.person, block.kind, minutes);
+    if (block.kind === "actual") {
+      const named = lookups.categoryNames?.(c) ?? [];
+      const categories = named.length > 0 ? named : ["No category"];
+      for (const label of categories) {
+        const row = byCategory.get(label) ?? { label, touchedMinutes: 0, allocatedMinutes: 0 };
+        row.touchedMinutes += minutes;
+        row.allocatedMinutes += minutes / categories.length;
+        byCategory.set(label, row);
+      }
+    }
     const key = `${day}|${c.id}`;
     const entry = entries.get(key) ?? { day, title: c.title, area: lookups.areaName(c), person: c.person ?? "", plannedMinutes: 0, actualMinutes: 0 };
     if (block.kind === "planned") entry.plannedMinutes += minutes;
@@ -142,6 +165,7 @@ export function timeReport(
     byArea: sorted(byArea),
     byTag: sorted(byTag),
     byPerson: sorted(byPerson),
+    byCategory: [...byCategory.values()].filter((row) => row.touchedMinutes > 0).sort((a, b) => b.allocatedMinutes - a.allocatedMinutes || a.label.localeCompare(b.label)),
     entries: [...entries.values()].sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title)),
   };
 }

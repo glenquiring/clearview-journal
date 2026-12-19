@@ -418,3 +418,6 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 /* Buttons that sit on a header band are always a solid light button with dark text. */
 .day-head .btn, .day-head .btn.primary { background: var(--card); color: var(--ink); border-color: transparent; }
 .day-head select, .day-head input { color: var(--ink); }
+
+/* Categories (Settings) */
+#categories-h { background: var(--accent); color: var(--on-accent); }

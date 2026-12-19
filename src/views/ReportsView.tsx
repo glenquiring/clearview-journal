@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { fmtDuration, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
 import { fmtMoney, sumCents, totalsBy } from "../lib/expenses";
 import { useNow } from "../lib/now";
-import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, TimeRow, timeReport } from "../lib/reports";
+import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, CategoryRow, TimeRow, timeReport } from "../lib/reports";
 import { useLedger } from "../lib/store";
 import { Commitment, ExpenseLine, STATUS_LABELS } from "../lib/types";
 
@@ -29,12 +29,14 @@ export default function ReportsView() {
 
   const lookups = useMemo(() => {
     const areaById = new Map(areas.map((a) => [a.id, a.name]));
-    const tagById = new Map(tags.map((t) => [t.id, t.name]));
+    const tagById = new Map(tags.filter((t) => t.kind !== "category").map((t) => [t.id, t.name]));
+    const categoryById = new Map(tags.filter((t) => t.kind === "category").map((t) => [t.id, t.name]));
     const tagIdsOf = new Map<string, string[]>();
     for (const l of links) tagIdsOf.set(l.commitment_id, [...(tagIdsOf.get(l.commitment_id) ?? []), l.tag_id]);
     return {
       areaName: (c: Commitment) => (c.area_id && areaById.get(c.area_id)) || "",
       tagNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => tagById.get(id)).filter((n): n is string => Boolean(n)),
+      categoryNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => categoryById.get(id)).filter((n): n is string => Boolean(n)),
       hasTag: (c: Commitment, id: string) => (tagIdsOf.get(c.id) ?? []).includes(id),
       lineArea: (l: ExpenseLine) => (l.area_id && areaById.get(l.area_id)) || "No area",
     };
@@ -49,7 +51,7 @@ export default function ReportsView() {
   const byCategory = totalsBy(lines, (l) => (l.category_id && categoryName.get(l.category_id)) || "No category");
   const byArea = totalsBy(lines, lookups.lineArea);
   const byStatus = totalsBy(lines, (l) => (l.status ? STATUS_LABELS[l.status] : "Organization card"));
-  const filterNote = [areaId && areas.find((a) => a.id === areaId)?.name, tagId && `#${tags.find((t) => t.id === tagId)?.name}`].filter(Boolean).join(" · ");
+  const filterNote = [areaId && areas.find((a) => a.id === areaId)?.name, tagId && tags.find((t) => t.id === tagId)?.name].filter(Boolean).join(" · ");
 
   return (
     <div className="today report">
@@ -101,14 +103,21 @@ export default function ReportsView() {
             </select>
           </label>
           <label className="field half">
-            <span>Tag</span>
+            <span>Category or tag</span>
             <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
-              <option value="">All tags</option>
-              {tags.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
+              <option value="">All</option>
+              {(["category", "tag"] as const).map((kind) => {
+                const group = tags.filter((t) => t.kind === kind);
+                return group.length === 0 ? null : (
+                  <optgroup key={kind} label={kind === "category" ? "Categories" : "Tags"}>
+                    {group.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </label>
         </div>
@@ -144,6 +153,7 @@ export default function ReportsView() {
               </div>
             </div>
             <TimeTable title="By area" rows={time.byArea} />
+            <CategoryTable rows={time.byCategory} />
             <TimeTable title="By tag" rows={time.byTag} note="An entry with several tags is counted under each." />
             <TimeTable title="By person" rows={time.byPerson} />
             {detailed && time.entries.length > 0 && (
@@ -256,6 +266,45 @@ export default function ReportsView() {
         </>
       )}
     </div>
+  );
+}
+
+function CategoryTable({ rows }: { rows: CategoryRow[] }) {
+  const total = rows.reduce((sum, r) => sum + r.allocatedMinutes, 0);
+  if (total === 0) return null;
+  return (
+    <>
+      <h3>By category</h3>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col" className="num">Touched</th>
+            <th scope="col" className="num">Allocated</th>
+            <th scope="col" className="num">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td>
+                {r.label}
+                <span className="bars" aria-hidden="true">
+                  <span className="bar-actual" style={{ width: `${Math.round((r.allocatedMinutes / total) * 100)}%` }} />
+                </span>
+              </td>
+              <td className="num">{fmtDuration(Math.round(r.touchedMinutes))}</td>
+              <td className="num">{fmtDuration(Math.round(r.allocatedMinutes))}</td>
+              <td className="num">{Math.round((r.allocatedMinutes / total) * 100)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small note">
+        Actual time only. Touched counts an entry's full length under each of its categories. Allocated splits the entry evenly across them, so that column adds
+        up to the total.
+      </p>
+    </>
   );
 }
 

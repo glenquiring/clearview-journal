@@ -109,12 +109,13 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Choosing what to see", items: [
         "Pick Today, This week, This month, Last month, This year, Fiscal year (July to June), or Custom dates.",
-        "Narrow by area or by tag.",
+        "Narrow by area, or by one category or tag.",
         "Summary shows totals. Detailed adds the entries and expense lines behind them.",
       ] },
       { heading: "Time", items: [
         "Planned is what you scheduled. Actual is what you recorded. Difference is actual minus planned.",
-        "The same time is broken out by area, by tag and by person.",
+        "The same time is broken out by area, by category, by tag and by person.",
+        "By category counts actual time two ways. Touched is the full length of every entry carrying the category. Allocated splits each entry evenly across its categories, so the column adds up to the total; Share is each category's part of it.",
       ] },
       { heading: "Tasks", items: ["Tasks created and completed in the period, the completion rate, and how many are open and overdue right now."] },
       { heading: "Expenses", items: ["Totals by category, by area and by status for the period."] },
@@ -196,7 +197,14 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Color theme", items: ["Five themes: Navy and teal, Slate and amber, Forest, Plum, and High contrast. The choice follows you to every device."] },
       { heading: "Areas", items: ["Areas are the big divisions of your life, such as Work and Personal. Rename them, choose their color, or add one."] },
-      { heading: "Tags", items: ["Tags are labels you can put on any entry, such as a campaign or a kind of work. Reports can total time by tag."] },
+      { heading: "Categories", items: [
+        "A category says what an entry's time serves, such as a lever, a campaign or a special project. An entry can carry several.",
+        "Add one in the box under the list. Rename it by typing over its name. The trash button deletes it; its entries stay.",
+      ] },
+      { heading: "Tags", items: [
+        "A tag says what kind of activity it was, such as donor contact or writing. An entry can carry several.",
+        "Add, rename and delete tags the same way as categories.",
+      ] },
       { heading: "Expenses", items: ["Set the mileage rate in dollars per mile, and name your expense categories."] },
       { heading: "Your data", items: [
         "“Download a backup” saves your whole journal as one file. Photos of paper receipts are not in the file; they stay in storage.",
@@ -222,7 +230,8 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Time log: time already spent, recorded after the fact.",
       ] },
       { heading: "Details", items: [
-        "Every entry belongs to an area and can carry tags and notes.",
+        "Every entry belongs to one area and can carry several categories, several tags, and notes.",
+        "Categories say what the time serves; tags say what kind of activity it was. Type in either box to find one or create a new one.",
         "Repeats: a new entry can repeat daily, on weekdays, weekly, every 2 weeks, monthly, every 3 months or yearly, with an optional end date.",
         "Each repeat is an ordinary entry. Changing one changes only that one. “Stop repeating” removes the untouched future ones.",
       ] },
@@ -287,6 +296,8 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },
   { question: "How do I print or save a report?", answer: "Open Reports, choose the dates, press Print, and pick “Save as PDF” to keep a copy.", topic: "reports" },
   { question: "How do I add visit notes after seeing a donor?", answer: "Speak it in, Visit notes, pick the visit, describe what happened, and save the draft.", topic: "capture" },
+  { question: "How do I add or delete a category or tag?", answer: "Settings, then Categories or Tags. Type a name in the box and press Add; the trash button deletes one. You can also create either while adding an entry.", topic: "settings" },
+  { question: "How do I see time by category?", answer: "Reports, choose the dates, and look at “By category” under Time. It shows touched and allocated time and each category's share.", topic: "reports" },
   { question: "How do I change the colors?", answer: "Settings, Color theme. Or press Ctrl + K and type “theme” and a name.", topic: "settings" },
   { question: "How do I use the journal on my phone like an app?", answer: "Open it in the phone's browser, open the browser menu, and choose “Add to Home screen” or “Install”.", topic: "today" },
   { question: "Why doesn't the microphone button work?", answer: "It needs Google Chrome. In other browsers use your device's dictation: Windows key + H, Search + D on a Chromebook, or the phone keyboard's microphone.", topic: "capture" },
