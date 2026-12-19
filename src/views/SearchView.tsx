@@ -12,10 +12,10 @@ import { CommitmentKind, KIND_LABELS } from "../lib/types";
 const KINDS: CommitmentKind[] = ["task", "appointment", "milestone", "log"];
 const LIMIT = 100;
 
-export default function SearchView({ onOpen }: { onOpen: (target: SheetTarget) => void }) {
+export default function SearchView({ onOpen, initialText = "" }: { onOpen: (target: SheetTarget) => void; initialText?: string }) {
   const { visible, blocks, links, tags, areas } = useLedger();
   const { meta, areaColor } = useDisplay();
-  const [filters, setFilters] = useState<SearchFilters>({ text: "", kind: "", areaId: "", tagId: "", status: "all" });
+  const [filters, setFilters] = useState<SearchFilters>({ text: initialText, kind: "", areaId: "", tagId: "", status: "all" });
   const set = (patch: Partial<SearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   const results = useMemo(

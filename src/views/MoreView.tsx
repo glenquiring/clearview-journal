@@ -8,7 +8,7 @@ export type MoreTarget = "year" | "reports" | "search" | "capture" | "import" | 
 const ITEMS: { target: MoreTarget; label: string; hint: string; Icon: typeof Flag }[] = [
   { target: "year", label: "Year plan", hint: "Milestones and hard deadlines, month by month", Icon: Flag },
   { target: "capture", label: "Speak it in", hint: "Say or type it; Claude sorts it into entries", Icon: Mic },
-  { target: "import", label: "Import from Outlook", hint: "Bring in a calendar file", Icon: FileInput },
+  { target: "import", label: "Outlook import", hint: "Bring in a calendar file", Icon: FileInput },
   { target: "settings", label: "Settings", hint: "Themes, areas, tags, expenses, backup", Icon: SettingsIcon },
 ];
 

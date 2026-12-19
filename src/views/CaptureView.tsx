@@ -44,13 +44,15 @@ interface Props {
   onBack: () => void;
   onEntry: (target: SheetTarget) => void;
   onExpense: (target: ExpenseTarget) => void;
+  /** Words to start with, for example handed over from the command bar. */
+  initialText?: string;
 }
 
-export default function CaptureView({ onBack, onEntry, onExpense }: Props) {
+export default function CaptureView({ onBack, onEntry, onExpense, initialText = "" }: Props) {
   const ledger = useLedger();
   const today = localDateStr();
   const [mode, setMode] = useState<"entries" | "visit_notes">("entries");
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState(initialText);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

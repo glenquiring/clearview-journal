@@ -180,6 +180,18 @@ Until then the capture screens say it isn't set up, and everything else works.
 5. Import a small `.ics` from Outlook: check one event's time against Outlook.
 6. After capture setup: Speak it in → "Call the foundation office Friday at 10" → one appointment proposed for the right Friday.
 
+## Navigation, help and the command bar (added December 19, 2026)
+
+- **Navigation:** on a screen 900 pixels wide or more, a left sidebar lists every screen. On a phone, the bottom bar holds Today, Week, Tasks, Expenses, Reports, Search and More.
+- **Help:** the round question-mark button at the bottom right opens a panel on the help for the screen in view, with all topics, a "How do I…" list and a search box. All text is in `src/lib/help.ts`; the panel takes its topic from the current screen in `src/App.tsx`, so a screen cannot show another screen's help. When a screen changes, update its topic there.
+- **Command bar:** Ctrl + K (Command + K on a Mac), or the Commands button in the sidebar, or the box at the top of Help. Plain words are matched on the device in `src/lib/commands.ts`: go to a screen, "new task … Friday", new appointment / milestone / expense / mileage, start and stop the timer, find, theme, backup, print report, and help questions. "Send to Claude to sort out" hands the words to Speak it in.
+
+| Path | Change |
+|---|---|
+| `src/lib/help.ts`, `src/lib/commands.ts`, `src/lib/commands.test.ts` | NEW |
+| `src/components/HelpPanel.tsx`, `CommandBar.tsx`, `CommandList.tsx` | NEW |
+| `src/App.tsx`, `src/views/SearchView.tsx`, `CaptureView.tsx`, `MoreView.tsx`, `ReportsView.tsx`, `src/styles.css` | REPLACEMENT |
+
 ## Not yet built
 
 Phase 4 (promises) is built and tested but not in this repository yet.

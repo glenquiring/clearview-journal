@@ -1,0 +1,323 @@
+// Path: src/lib/help.ts   Change type: NEW
+// All help text, in one place, written from the screens as built. The help
+// panel picks a topic from the screen in view, so a screen cannot show another
+// screen's help.
+
+export type HelpKey =
+  | "today" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings" | "more"
+  | "entry" | "expense" | "commands";
+
+export interface HelpTopic {
+  title: string;
+  intro: string;
+  sections: { heading: string; items: string[] }[];
+  tip?: string;
+}
+
+export const HELP: Record<HelpKey, HelpTopic> = {
+  today: {
+    title: "Today",
+    intro: "One day at a glance: what is scheduled, what is open, and what time you have recorded.",
+    sections: [
+      { heading: "Moving around", items: [
+        "The arrows beside the date go back or forward a day. Choosing Today in the navigation returns to today.",
+        "The area buttons under the date (Work, Personal and so on) show or hide each area's entries.",
+      ] },
+      { heading: "Adding entries", items: [
+        "Type in “Add a task…” and press Add for a quick task in your first area.",
+        "The plus button opens the full panel, where you choose Task, Appointment, Milestone or Time log.",
+        "The microphone opens Speak it in, where Claude sorts what you say into entries.",
+      ] },
+      { heading: "Schedule", items: [
+        "Appointments and time logs for the day, in time order. Each shows its planned time and the actual time recorded so far.",
+        "Select an entry to open it, change it, record time, or send it to Outlook.",
+      ] },
+      { heading: "Tasks and the timer", items: [
+        "Open tasks are listed by priority, then by due date. Overdue tasks say how many days.",
+        "Check the box to mark a task done. Press the play button to start a timer on it.",
+        "Only one timer runs at a time. It shows at the top of the screen; press the square to stop it, and the time is recorded on that entry.",
+        "A repeating task shows only when it is due, plus the next one coming.",
+      ] },
+      { heading: "Next milestone", items: ["The dashed card shows the next milestone on your year plan and how many days away it is."] },
+    ],
+    tip: "Completing an appointment records its planned time as the time spent, unless you already recorded time on it. You can adjust it afterward.",
+  },
+  week: {
+    title: "Week",
+    intro: "Seven days side by side on a wide screen, or stacked on a phone, Sunday through Saturday.",
+    sections: [
+      { heading: "Reading the week", items: [
+        "Each day lists its appointments by time, then the tasks due and milestones that fall on it.",
+        "Today is outlined. Each day shows its planned hours.",
+      ] },
+      { heading: "Moving around", items: [
+        "The arrows move a week at a time.",
+        "Select a day's heading to open that day in Today.",
+        "Select any entry to open it.",
+      ] },
+    ],
+    tip: "Tasks with no due date do not appear in Week. Give a task a due date to see it here.",
+  },
+  tasks: {
+    title: "Tasks",
+    intro: "Every open task, grouped by how much it matters.",
+    sections: [
+      { heading: "Priority groups", items: [
+        "Directive: something asked for by the person you report to.",
+        "Hard deadline: a date that cannot move. These also appear on the Year plan.",
+        "Invest: work that builds something for the future.",
+        "Annual plan: work from your development plan.",
+        "Delegated: handed to someone else; record who in “Delegated to”.",
+        "Tasks with no priority come last.",
+      ] },
+      { heading: "Working the list", items: [
+        "Press Task to add one. Check the box to mark it done; the play button starts a timer.",
+        "Select a task to open it and set its due date, priority, area, tags and notes.",
+        "The area buttons at the top of Today also control which areas show here.",
+      ] },
+    ],
+    tip: "Set the priority when you add the task. A list where everything is unmarked tells you nothing about what to do first.",
+  },
+  expenses: {
+    title: "Expenses",
+    intro: "A simple journal of what you spent and drove for work, kept ready for reimbursement.",
+    sections: [
+      { heading: "Adding", items: [
+        "Press Expense for money spent: who was paid, the amount, the category, and how it was paid.",
+        "Press Mileage for a trip: enter the miles, and the amount is worked out from your mileage rate.",
+        "Add a photo or PDF of the paper receipt to any expense, up to 5 MB each.",
+      ] },
+      { heading: "Paid how, and status", items: [
+        "Paid with your own card: the line moves through To submit, Submitted, then Reimbursed.",
+        "Paid with the organization's card: nothing is owed to you, so it has no status.",
+        "The dates you submitted and were reimbursed are kept on the line.",
+      ] },
+      { heading: "Finding and totals", items: [
+        "Move month by month with the arrows, or choose All dates.",
+        "Filter by status to see, for example, only what is still to submit.",
+        "Totals by category are added up from the lines shown.",
+      ] },
+      { heading: "Exporting", items: [
+        "“Export as CSV” downloads the lines shown, as a file that opens in Excel. Use it for a reimbursement request or to bring into your finance program.",
+      ] },
+    ],
+    tip: "Set your mileage rate once under Settings, Expenses. Each mileage line keeps the rate it was entered with, so a later rate change does not alter old lines.",
+  },
+  reports: {
+    title: "Reports",
+    intro: "Time, tasks and expenses for any stretch of dates. Every figure is added up from your entries when the report opens.",
+    sections: [
+      { heading: "Choosing what to see", items: [
+        "Pick Today, This week, This month, Last month, This year, Fiscal year (July to June), or Custom dates.",
+        "Narrow by area or by tag.",
+        "Summary shows totals. Detailed adds the entries and expense lines behind them.",
+      ] },
+      { heading: "Time", items: [
+        "Planned is what you scheduled. Actual is what you recorded. Difference is actual minus planned.",
+        "The same time is broken out by area, by tag and by person.",
+      ] },
+      { heading: "Tasks", items: ["Tasks created and completed in the period, the completion rate, and how many are open and overdue right now."] },
+      { heading: "Expenses", items: ["Totals by category, by area and by status for the period."] },
+      { heading: "Printing", items: ["Print opens the browser's print window with the buttons hidden. Choose “Save as PDF” there to keep a copy."] },
+    ],
+    tip: "For a monthly summary to share, choose Last month, Summary, then Print.",
+  },
+  search: {
+    title: "Search",
+    intro: "Find any entry you have ever made.",
+    sections: [
+      { heading: "How to search", items: [
+        "Type any word from the title, person, place or notes.",
+        "Narrow by kind (task, appointment, milestone, time log), by area, by tag, or by open or done.",
+        "Select a result to open it.",
+      ] },
+    ],
+    tip: "Searching a donor's name shows every visit, task and note that mentions them.",
+  },
+  capture: {
+    title: "Speak it in",
+    intro: "Say or type what you need to remember, and Claude sorts it into entries for you to confirm.",
+    sections: [
+      { heading: "Entries", items: [
+        "Say several things at once, for example an appointment, a task and an expense.",
+        "Press “Sort it out”. Claude proposes entries. Nothing is saved yet.",
+        "Untick anything you do not want, use Edit to correct one, then press Add.",
+      ] },
+      { heading: "Visit notes", items: [
+        "Choose Visit notes, pick the appointment, and describe what happened.",
+        "Claude drafts a short summary and lists follow-up steps. Edit the summary freely.",
+        "Saving adds the summary to the visit's notes and each ticked step as a task.",
+      ] },
+      { heading: "The microphone", items: [
+        "The microphone button works in Google Chrome. Other browsers may not support it.",
+        "Anywhere, you can use your device's own dictation instead: Windows key + H on Windows, Search + D on a Chromebook, or the microphone key on a phone keyboard.",
+      ] },
+      { heading: "Privacy", items: [
+        "What you say or type here is sent to Anthropic to be sorted, only when you press the button.",
+        "Claude is told to record only what you said. Check names, dates and amounts before adding.",
+      ] },
+    ],
+    tip: "Say the day and time plainly: “lunch with the Rotary chair Tuesday at noon” sorts better than “lunch next week sometime”.",
+  },
+  year: {
+    title: "Year plan",
+    intro: "Your development year, month by month: what is pinned to a date.",
+    sections: [
+      { heading: "What shows here", items: [
+        "Milestones, and tasks marked Hard deadline.",
+        "Switch between the fiscal year (July to June) and the calendar year. Your choice is remembered on this device.",
+        "The arrows move a year at a time. The current month is outlined.",
+      ] },
+      { heading: "Adding", items: ["Press Milestone to add a dated event or deadline with no time of day, such as a grant report due date or a gala."] },
+    ],
+    tip: "Put the fixed dates of the year in first: board meetings, appeals, events and report deadlines. Everything else is planned around them.",
+  },
+  import: {
+    title: "Outlook import",
+    intro: "Bring appointments from Outlook into the journal using a calendar file.",
+    sections: [
+      { heading: "Steps", items: [
+        "In Outlook, save or export the calendar (or a single event) as an .ics file.",
+        "Here, choose that file. The events are listed with those from the last 30 days onward ticked.",
+        "Choose the area they belong to, then press Import.",
+      ] },
+      { heading: "What to expect", items: [
+        "Events with a time become appointments. All-day events become milestones.",
+        "Importing the same file again adds nothing; events already brought in are greyed out.",
+        "A repeating Outlook event brings in its first occurrence only.",
+        "Times are read as the clock time on this device.",
+      ] },
+    ],
+    tip: "To go the other way, open any saved appointment and use “Send to Outlook”.",
+  },
+  settings: {
+    title: "Settings",
+    intro: "Colors, areas, tags, expense setup and your data.",
+    sections: [
+      { heading: "Color theme", items: ["Five themes: Navy and teal, Slate and amber, Forest, Plum, and High contrast. The choice follows you to every device."] },
+      { heading: "Areas", items: ["Areas are the big divisions of your life, such as Work and Personal. Rename them, choose their color, or add one."] },
+      { heading: "Tags", items: ["Tags are labels you can put on any entry, such as a campaign or a kind of work. Reports can total time by tag."] },
+      { heading: "Expenses", items: ["Set the mileage rate in dollars per mile, and name your expense categories."] },
+      { heading: "Your data", items: [
+        "“Download a backup” saves your whole journal as one file. Photos of paper receipts are not in the file; they stay in storage.",
+        "“Restore from a backup” replaces everything with a backup file. It first downloads a safety copy of what you have now.",
+      ] },
+      { heading: "Account", items: ["Shows the email you are signed in with, and Sign out."] },
+    ],
+    tip: "Download a backup at the end of each month and keep it somewhere safe.",
+  },
+  more: {
+    title: "More",
+    intro: "The screens that do not fit in the phone's bottom bar.",
+    sections: [{ heading: "What is here", items: ["Year plan, Speak it in, Outlook import and Settings. On a wide screen these are all in the left sidebar."] }],
+  },
+  entry: {
+    title: "The entry panel",
+    intro: "Every task, appointment, milestone and time log is added and changed in the same panel.",
+    sections: [
+      { heading: "Four kinds", items: [
+        "Task: something to do, with an optional due date and priority.",
+        "Appointment: a meeting with a start and end time, a person and a place.",
+        "Milestone: a dated event or deadline with no time of day.",
+        "Time log: time already spent, recorded after the fact.",
+      ] },
+      { heading: "Details", items: [
+        "Every entry belongs to an area and can carry tags and notes.",
+        "Repeats: a new entry can repeat daily, on weekdays, weekly, every 2 weeks, monthly, every 3 months or yearly, with an optional end date.",
+        "Each repeat is an ordinary entry. Changing one changes only that one. “Stop repeating” removes the untouched future ones.",
+      ] },
+      { heading: "Time", items: [
+        "Planned time is the appointment's scheduled start and end.",
+        "Actual time is what you recorded, by timer or by adding it by hand. Totals are added up from these, never typed in.",
+      ] },
+      { heading: "Send to Outlook", items: [
+        "Shown on a saved appointment or milestone.",
+        "“Outlook on the web” opens a filled-in event for you to save. “Calendar file” downloads a file to open in Outlook. “Copy as text” copies the details.",
+        "The entry then shows the date it was sent.",
+      ] },
+    ],
+  },
+  expense: {
+    title: "The expense panel",
+    intro: "One line per purchase or trip.",
+    sections: [
+      { heading: "Fields", items: [
+        "Paid to, date, amount, category and area.",
+        "Paid with: your own card (to be reimbursed) or the organization's card.",
+        "For mileage: miles, and the rate from Settings. The amount is worked out for you.",
+        "You can link the expense to the appointment it belongs to.",
+      ] },
+      { heading: "Photos", items: [
+        "Add a photo or PDF of the paper receipt.",
+        "On a new expense, “Fill in from the photo with Claude” reads the payee, date and total. It only fills fields you left empty. Check each value.",
+      ] },
+    ],
+  },
+  commands: {
+    title: "The command bar",
+    intro: "Press Ctrl + K (Command + K on a Mac) anywhere, type what you want in plain words, and choose from the list. On a phone, the same box is at the top of Help.",
+    sections: [
+      { heading: "Go somewhere", items: ["“reports”, “week”, “go to expenses”, “settings”, “year plan”."] },
+      { heading: "Add something", items: [
+        "“new task call the print shop Friday” adds the task, due Friday.",
+        "“new appointment”, “new milestone”, “log time”, “new expense”, “log mileage” open the panel.",
+        "Days understood at the end of a task: today, tomorrow, or a weekday name.",
+      ] },
+      { heading: "Do something", items: [
+        "“start timer” followed by a word from a task's title; “stop timer”.",
+        "“find” followed by a word searches your entries.",
+        "“theme forest”, “backup”, “print report”.",
+      ] },
+      { heading: "Ask something", items: ["“how do I send to Outlook” or any word from the help brings up the topic."] },
+      { heading: "When nothing matches", items: ["Choose “Send to Claude to sort out” and your words go to Speak it in."] },
+    ],
+    tip: "Use the arrow keys to move through the list and Enter to choose. Escape closes it.",
+  },
+};
+
+/** Jobs that cross screens, each answered in a sentence or two. */
+export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
+  { question: "How do I send an appointment to Outlook?", answer: "Open the saved appointment and scroll to “Send to Outlook”. Choose Outlook on the web, Calendar file, or Copy as text.", topic: "entry" },
+  { question: "How do I bring my Outlook calendar in?", answer: "Save the calendar from Outlook as an .ics file, then choose it under Outlook import.", topic: "import" },
+  { question: "How do I set the mileage rate?", answer: "Settings, Expenses, “Mileage rate”. New mileage lines use it; old lines keep the rate they were entered with.", topic: "settings" },
+  { question: "How do I get reimbursed?", answer: "In Expenses, filter to “To submit”, press “Export as CSV”, and send the file with your request. Then mark the lines Submitted.", topic: "expenses" },
+  { question: "How do I record time I already spent?", answer: "Add a Time log from the plus button on Today, or open any entry and add time by hand.", topic: "entry" },
+  { question: "How do I make something repeat?", answer: "When adding a new entry, choose how often under Repeats. A task needs a first due date.", topic: "entry" },
+  { question: "How do I stop a repeating entry?", answer: "Open any one of them and press “Stop repeating”. Past and completed ones are kept.", topic: "entry" },
+  { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },
+  { question: "How do I print or save a report?", answer: "Open Reports, choose the dates, press Print, and pick “Save as PDF” to keep a copy.", topic: "reports" },
+  { question: "How do I add visit notes after seeing a donor?", answer: "Speak it in, Visit notes, pick the visit, describe what happened, and save the draft.", topic: "capture" },
+  { question: "How do I change the colors?", answer: "Settings, Color theme. Or press Ctrl + K and type “theme” and a name.", topic: "settings" },
+  { question: "How do I use the journal on my phone like an app?", answer: "Open it in the phone's browser, open the browser menu, and choose “Add to Home screen” or “Install”.", topic: "today" },
+  { question: "Why doesn't the microphone button work?", answer: "It needs Google Chrome. In other browsers use your device's dictation: Windows key + H, Search + D on a Chromebook, or the phone keyboard's microphone.", topic: "capture" },
+];
+
+export interface HelpHit {
+  topic: HelpKey;
+  title: string;
+  heading: string;
+  text: string;
+}
+
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 1);
+const STOP = new Set(["how", "do", "the", "an", "to", "my", "is", "it", "of", "in", "on", "for", "can", "what", "where", "why", "does", "and", "or", "me"]);
+
+/** Help lines matching every meaningful word typed, best first: how-to answers, then topic lines. */
+export function searchHelp(query: string, limit = 12): HelpHit[] {
+  const wanted = words(query).filter((w) => !STOP.has(w));
+  if (wanted.length === 0) return [];
+  const has = (text: string) => {
+    const t = text.toLowerCase();
+    return wanted.every((w) => t.includes(w));
+  };
+  const hits: HelpHit[] = [];
+  for (const h of HOW_TO) if (has(`${h.question} ${h.answer}`)) hits.push({ topic: h.topic, title: HELP[h.topic].title, heading: h.question, text: h.answer });
+  for (const key of Object.keys(HELP) as HelpKey[]) {
+    const topic = HELP[key];
+    for (const section of topic.sections) {
+      for (const item of section.items) if (has(`${topic.title} ${section.heading} ${item}`)) hits.push({ topic: key, title: topic.title, heading: section.heading, text: item });
+    }
+    if (topic.tip && has(topic.tip)) hits.push({ topic: key, title: topic.title, heading: "Tip", text: topic.tip });
+  }
+  return hits.slice(0, limit);
+}

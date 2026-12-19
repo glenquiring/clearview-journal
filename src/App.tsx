@@ -1,7 +1,14 @@
-// Path: src/App.tsx   Change type: REPLACEMENT (left sidebar on wide screens; Reports and Search in the phone bar)
+// Path: src/App.tsx   Change type: REPLACEMENT (help panel, floating help button, command bar on Ctrl + K)
 import { Session } from "@supabase/supabase-js";
-import { BarChart3, CalendarDays, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BarChart3, CalendarDays, CircleHelp, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import CommandBar from "./components/CommandBar";
+import HelpPanel from "./components/HelpPanel";
+import { backupFileName, downloadJson, exportBackup } from "./lib/backup";
+import { Command, matchCommands } from "./lib/commands";
+import { HelpKey } from "./lib/help";
+import { runningBlock } from "./lib/ledger";
+import { fmtShortDate } from "./lib/dates";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
 import ExpenseSheet, { ExpenseTarget } from "./components/ExpenseSheet";
 import { localDateStr } from "./lib/dates";
@@ -89,7 +96,82 @@ function Shell({ email }: { email: string }) {
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [expenseSheet, setExpenseSheet] = useState<ExpenseTarget | null>(null);
 
+
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [asked, setAsked] = useState<{ topic: HelpKey; note?: string } | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [seed, setSeed] = useState<{ search: string; capture: string; n: number }>({ search: "", capture: "", n: 0 });
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Ctrl + K (Command + K on a Mac) opens the command bar from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setHelpOpen(false);
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  const closeHelp = useCallback(() => {
+    setHelpOpen(false);
+    setAsked(null);
+  }, []);
+  const closeCommand = useCallback(() => setCommandOpen(false), []);
+
+  // Every hook is above this line; an early return must not come before a hook.
   if (ledger.loading) return <main className="center-page muted">Loading your journal…</main>;
+
+  const match = (text: string) =>
+    matchCommands(text, {
+      today: localDateStr(),
+      timerRunning: runningBlock(ledger.blocks) !== undefined && runningBlock(ledger.blocks) !== null,
+      openTasks: ledger.commitments.filter((c) => c.kind === "task" && !c.done).map((c) => ({ id: c.id, title: c.title })),
+    });
+
+  const runCommand = async (command: Command) => {
+    const a = command.action;
+    setCommandOpen(false);
+    if (a.type !== "help") closeHelp();
+    if (a.type === "go") setView(a.view);
+    else if (a.type === "add_task") {
+      const ok = await ledger.addCommitment({ kind: "task", title: a.title, area_id: ledger.areas[0]?.id ?? null, due_date: a.dueDate });
+      if (ok) setNotice(`Added task: ${a.title}${a.dueDate ? `, due ${fmtShortDate(a.dueDate)}` : ""}.`);
+    } else if (a.type === "new_entry") setSheet({ mode: "new", kind: a.kind, title: a.title });
+    else if (a.type === "new_expense") setExpenseSheet({ mode: "new", mileage: a.mileage });
+    else if (a.type === "start_timer") {
+      if (await ledger.startTimer(a.commitmentId)) setView("today");
+    } else if (a.type === "stop_timer") {
+      if (await ledger.stopTimer()) setNotice("Timer stopped. The time is recorded on its entry.");
+    } else if (a.type === "search") {
+      setSeed((s) => ({ ...s, search: a.text, n: s.n + 1 }));
+      setView("search");
+    } else if (a.type === "theme") void ledger.setTheme(a.theme);
+    else if (a.type === "backup") {
+      try {
+        downloadJson(await exportBackup(), backupFileName());
+        setNotice("Backup downloaded.");
+      } catch {
+        setNotice("The backup couldn't be made. Check the connection and try again.");
+      }
+    } else if (a.type === "print_report") {
+      setView("reports");
+      window.setTimeout(() => window.print(), 500);
+    } else if (a.type === "help") {
+      setAsked({ topic: a.topic, note: a.note });
+      setHelpOpen(true);
+    } else if (a.type === "claude") {
+      setSeed((s) => ({ ...s, capture: a.text, n: s.n + 1 }));
+      setView("capture");
+    }
+  };
 
   const go = (target: View) => {
     if (target === "today" && view === "today") setDay(localDateStr());
@@ -129,6 +211,11 @@ function Shell({ email }: { email: string }) {
         {SIDE_MAIN.map(sideButton)}
         <div className="side-sep" role="presentation" />
         {SIDE_REST.map(sideButton)}
+        <button className="side-btn side-cmd" onClick={() => setCommandOpen(true)}>
+          <Search size={18} aria-hidden="true" />
+          Commands
+          <kbd>Ctrl K</kbd>
+        </button>
       </nav>
       <div className="screen">
         {view === "today" && (
@@ -150,12 +237,23 @@ function Shell({ email }: { email: string }) {
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
         {view === "more" && <MoreView onGo={setView} />}
         {view === "reports" && <ReportsView />}
-        {view === "search" && <SearchView onOpen={setSheet} />}
-        {view === "capture" && <CaptureView onBack={back} onEntry={setSheet} onExpense={setExpenseSheet} />}
+        {view === "search" && <SearchView key={`search-${seed.n}`} onOpen={setSheet} initialText={seed.search} />}
+        {view === "capture" && <CaptureView key={`capture-${seed.n}`} onBack={back} onEntry={setSheet} onExpense={setExpenseSheet} initialText={seed.capture} />}
         {view === "import" && <ImportView onBack={back} />}
         {view === "settings" && <SettingsView email={email} onBack={back} />}
       </div>
       </div>
+
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
+      <button className="help-fab" aria-label="Help and commands" onClick={() => setHelpOpen(true)}>
+        <CircleHelp size={26} aria-hidden="true" />
+      </button>
+      {helpOpen && <HelpPanel context={view} asked={asked} match={match} onRun={(c) => void runCommand(c)} onClose={closeHelp} />}
+      {commandOpen && <CommandBar match={match} onRun={(c) => void runCommand(c)} onClose={closeCommand} />}
 
       <nav className="bottom-nav" aria-label="Main (phone)">
         {NAV.map(({ view: target, label, Icon }) => (
