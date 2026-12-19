@@ -1,6 +1,6 @@
-// Path: src/App.tsx   Change type: REPLACEMENT (Phases 5 to 7: More menu, Reports, Import, Claude capture)
+// Path: src/App.tsx   Change type: REPLACEMENT (left sidebar on wide screens; Reports and Search in the phone bar)
 import { Session } from "@supabase/supabase-js";
-import { CalendarDays, CalendarRange, CheckSquare, Menu, Wallet, X } from "lucide-react";
+import { BarChart3, CalendarDays, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
 import ExpenseSheet, { ExpenseTarget } from "./components/ExpenseSheet";
@@ -21,13 +21,29 @@ import WeekView from "./views/WeekView";
 import YearView from "./views/YearView";
 
 type View = "today" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
-const NAV = [
+interface NavItem {
+  view: View;
+  label: string;
+  Icon: typeof Menu;
+}
+// Wide screens: every screen is listed in the left sidebar, in two groups.
+const SIDE_MAIN: NavItem[] = [
   { view: "today", label: "Today", Icon: CalendarDays },
   { view: "week", label: "Week", Icon: CalendarRange },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
   { view: "expenses", label: "Expenses", Icon: Wallet },
-  { view: "more", label: "More", Icon: Menu },
-] as const;
+  { view: "reports", label: "Reports", Icon: BarChart3 },
+  { view: "search", label: "Search", Icon: Search },
+  { view: "capture", label: "Speak it in", Icon: Mic },
+];
+const SIDE_REST: NavItem[] = [
+  { view: "year", label: "Year plan", Icon: Flag },
+  { view: "import", label: "Outlook import", Icon: FileInput },
+  { view: "settings", label: "Settings", Icon: SettingsIcon },
+];
+// Phones: the bottom bar. Speak it in is the microphone on Today; the rest are under More.
+const NAV: NavItem[] = [...SIDE_MAIN.slice(0, 6), { view: "more", label: "More", Icon: Menu }];
+const isWide = () => window.matchMedia("(min-width: 900px)").matches;
 
 export default function App() {
   // undefined = still checking; null = signed out.
@@ -75,6 +91,19 @@ function Shell({ email }: { email: string }) {
 
   if (ledger.loading) return <main className="center-page muted">Loading your journal…</main>;
 
+  const go = (target: View) => {
+    if (target === "today" && view === "today") setDay(localDateStr());
+    setView(target);
+  };
+  // Back from a screen opened out of the More list; wide screens have no More list.
+  const back = () => setView(isWide() ? "today" : "more");
+  const sideButton = ({ view: target, label, Icon }: NavItem) => (
+    <button key={target} className={view === target ? "side-btn on" : "side-btn"} aria-current={view === target ? "page" : undefined} onClick={() => go(target)}>
+      <Icon size={18} aria-hidden="true" />
+      {label}
+    </button>
+  );
+
   return (
     <div className="app">
       {ledger.offline && (
@@ -94,6 +123,13 @@ function Shell({ email }: { email: string }) {
         </div>
       )}
 
+      <div className="app-body">
+      <nav className="side-nav" aria-label="Main">
+        <div className="side-title">ClearView Journal</div>
+        {SIDE_MAIN.map(sideButton)}
+        <div className="side-sep" role="presentation" />
+        {SIDE_REST.map(sideButton)}
+      </nav>
       <div className="screen">
         {view === "today" && (
           <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} />
@@ -113,25 +149,23 @@ function Shell({ email }: { email: string }) {
         {view === "tasks" && <TasksView onOpen={setSheet} />}
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
         {view === "more" && <MoreView onGo={setView} />}
-        {view === "reports" && <ReportsView onBack={() => setView("more")} />}
+        {view === "reports" && <ReportsView />}
         {view === "search" && <SearchView onOpen={setSheet} />}
-        {view === "capture" && <CaptureView onBack={() => setView("more")} onEntry={setSheet} onExpense={setExpenseSheet} />}
-        {view === "import" && <ImportView onBack={() => setView("more")} />}
-        {view === "settings" && <SettingsView email={email} onBack={() => setView("more")} />}
+        {view === "capture" && <CaptureView onBack={back} onEntry={setSheet} onExpense={setExpenseSheet} />}
+        {view === "import" && <ImportView onBack={back} />}
+        {view === "settings" && <SettingsView email={email} onBack={back} />}
+      </div>
       </div>
 
-      <nav className="bottom-nav" aria-label="Main">
+      <nav className="bottom-nav" aria-label="Main (phone)">
         {NAV.map(({ view: target, label, Icon }) => (
           <button
             key={target}
             className={inNav(view) === target ? "nav-btn on" : "nav-btn"}
             aria-current={inNav(view) === target ? "page" : undefined}
-            onClick={() => {
-              if (target === "today" && view === "today") setDay(localDateStr());
-              setView(target);
-            }}
+            onClick={() => go(target)}
           >
-            <Icon size={22} aria-hidden="true" />
+            <Icon size={20} aria-hidden="true" />
             {label}
           </button>
         ))}

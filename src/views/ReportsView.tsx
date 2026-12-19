@@ -1,7 +1,7 @@
 // Path: src/views/ReportsView.tsx   Change type: NEW
 // Reports for any range of dates. Every figure is added up from the ledger when the screen is drawn.
 
-import { ChevronLeft, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { fmtDuration, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
 import { fmtMoney, sumCents, totalsBy } from "../lib/expenses";
@@ -12,7 +12,7 @@ import { Commitment, ExpenseLine, STATUS_LABELS } from "../lib/types";
 
 const PRESETS: Preset[] = ["today", "this_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
 
-export default function ReportsView({ onBack }: { onBack: () => void }) {
+export default function ReportsView() {
   const ledger = useLedger();
   const { visible, blocks, links, tags, areas, expenses, categories } = ledger;
   const now = useNow(false);
@@ -62,9 +62,6 @@ export default function ReportsView({ onBack }: { onBack: () => void }) {
           <h1>Report</h1>
         </div>
         <div className="day-nav no-print">
-          <button className="btn small" onClick={onBack}>
-            <ChevronLeft size={18} aria-hidden="true" /> Back
-          </button>
           <button className="btn small primary" onClick={() => window.print()}>
             <Printer size={16} aria-hidden="true" /> Print
           </button>
