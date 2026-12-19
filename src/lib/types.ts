@@ -1,4 +1,4 @@
-// Path: src/lib/types.ts   Change type: REPLACEMENT (Phase 3: adds expense records)
+// Path: src/lib/types.ts   Change type: REPLACEMENT (Phase 7: adds repeat rules and import fields)
 // The ledger records: commitments, time blocks, expense lines.
 
 export type CommitmentKind = "appointment" | "task" | "milestone" | "log";
@@ -36,6 +36,11 @@ export interface Commitment {
   sent_to_outlook_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Set on an occurrence of a repeating entry. */
+  repeat_id?: string | null;
+  repeat_on?: string | null;
+  /** Set on an event imported from a calendar file. */
+  external_uid?: string | null;
 }
 
 export interface TimeBlock {
@@ -144,3 +149,25 @@ export const STATUS_LABELS: Record<ExpenseStatus, string> = {
   submitted: "Submitted",
   reimbursed: "Reimbursed",
 };
+
+/** The rule behind a repeating entry. Each occurrence is an ordinary commitment. */
+export interface Repeat {
+  id: string;
+  kind: "appointment" | "task" | "milestone";
+  title: string;
+  area_id: string | null;
+  person: string | null;
+  location: string | null;
+  notes: string | null;
+  priority_flag: PriorityFlag | null;
+  delegated_to: string | null;
+  tag_ids: string[];
+  /** Appointments only, as HH:MM:SS local time of day. */
+  start_time: string | null;
+  end_time: string | null;
+  frequency: "daily" | "weekdays" | "weekly" | "monthly" | "yearly";
+  every: number;
+  starts_on: string;
+  ends_on: string | null;
+  generated_through: string | null;
+}

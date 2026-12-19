@@ -1,4 +1,4 @@
-// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 3: linked expenses)
+// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 7: repeating entries; prefilled new entries)
 // One sheet for creating and editing every kind of commitment.
 
 import { CalendarPlus, Copy, Download, Play, Square, Trash2, X } from "lucide-react";
@@ -7,12 +7,27 @@ import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTime
 import { fmtMoney, sumCents } from "../lib/expenses";
 import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
+import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
 import { CommitmentInput, useLedger } from "../lib/store";
 import { CommitmentKind, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, PriorityFlag } from "../lib/types";
 import { ExpenseTarget } from "./ExpenseSheet";
 import TagPicker from "./TagPicker";
 
-export type SheetTarget = { mode: "new"; title?: string; day?: string; kind?: CommitmentKind } | { mode: "edit"; id: string };
+/** Values a new entry can start with, for example from Claude capture. Times are HH:MM. */
+export interface Prefill {
+  start?: string;
+  end?: string;
+  person?: string;
+  location?: string;
+  areaId?: string;
+  dueDate?: string;
+  flag?: PriorityFlag;
+  notes?: string;
+}
+
+export type SheetTarget =
+  | { mode: "new"; title?: string; day?: string; kind?: CommitmentKind; prefill?: Prefill }
+  | { mode: "edit"; id: string };
 
 const KINDS: CommitmentKind[] = ["task", "appointment", "milestone", "log"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -41,19 +56,24 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const spent = existing ? ledger.expenses.filter((e) => e.commitment_id === existing.id) : [];
   const times = defaultTimes();
   const startDay = target.mode === "new" && target.day ? target.day : localDateStr();
+  const pre: Prefill = (target.mode === "new" && target.prefill) || {};
+  const rule = existing?.repeat_id ? ledger.repeats.find((r) => r.id === existing.repeat_id) : undefined;
 
   const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? (target.mode === "new" ? (target.kind ?? "task") : "task"));
   const [title, setTitle] = useState(existing?.title ?? (target.mode === "new" ? (target.title ?? "") : ""));
-  const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (ledger.areas[0]?.id ?? ""));
+  const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (pre.areaId ?? ledger.areas[0]?.id ?? ""));
   const [date, setDate] = useState(planned ? isoToLocalDate(planned.starts_at) : (existing?.due_date ?? startDay));
-  const [start, setStart] = useState(planned ? isoToTimeInput(planned.starts_at) : times.start);
-  const [end, setEnd] = useState(planned?.ends_at ? isoToTimeInput(planned.ends_at) : times.end);
-  const [dueDate, setDueDate] = useState(existing?.due_date ?? "");
-  const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? "");
+  const [start, setStart] = useState(planned ? isoToTimeInput(planned.starts_at) : (pre.start ?? times.start));
+  const [end, setEnd] = useState(planned?.ends_at ? isoToTimeInput(planned.ends_at) : (pre.end ?? times.end));
+  const [dueDate, setDueDate] = useState(existing?.due_date ?? pre.dueDate ?? "");
+  const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? pre.flag ?? "");
   const [delegatedTo, setDelegatedTo] = useState(existing?.delegated_to ?? "");
-  const [person, setPerson] = useState(existing?.person ?? "");
-  const [location, setLocation] = useState(existing?.location ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
+  const [person, setPerson] = useState(existing?.person ?? pre.person ?? "");
+  const [location, setLocation] = useState(existing?.location ?? pre.location ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? pre.notes ?? "");
+  const [repeatChoice, setRepeatChoice] = useState("");
+  const [repeatUntil, setRepeatUntil] = useState("");
+  const [confirmStop, setConfirmStop] = useState(false);
   const [tagIds, setTagIds] = useState<string[]>(() =>
     existing ? ledger.links.filter((l) => l.commitment_id === existing.id).map((l) => l.tag_id) : [],
   );
@@ -103,9 +123,19 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       if (kind === "appointment") input.planned = span;
       else input.actual = span;
     }
+    const choice = REPEAT_CHOICES.find((c) => c.id === repeatChoice);
+    const startsOn = kind === "task" ? dueDate : date;
+    if (!existing && choice) {
+      if (!startsOn) return setFormError("A repeating task needs a first due date.");
+      if (repeatUntil && repeatUntil < startsOn) return setFormError("The last date must be on or after the first.");
+    }
     setFormError(null);
     setBusy(true);
-    const ok = existing ? await ledger.updateCommitment(existing.id, input) : await ledger.addCommitment(input);
+    const ok = existing
+      ? await ledger.updateCommitment(existing.id, input)
+      : choice
+        ? await ledger.addRepeating(input, { frequency: choice.frequency, every: choice.every, starts_on: startsOn, ends_on: repeatUntil || null })
+        : await ledger.addCommitment(input);
     setBusy(false);
     if (ok) onClose();
   };
@@ -246,6 +276,55 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                 <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
               </label>
             </div>
+          )}
+
+          {!existing && kind !== "log" && (
+            <div className="field-row">
+              <label className="field half">
+                <span>Repeats</span>
+                <select value={repeatChoice} onChange={(e) => setRepeatChoice(e.target.value)}>
+                  <option value="">Does not repeat</option>
+                  {REPEAT_CHOICES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {repeatChoice && (
+                <label className="field half">
+                  <span>Until (optional)</span>
+                  <input type="date" value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} />
+                </label>
+              )}
+            </div>
+          )}
+          {existing && rule && (
+            <section className="time-box" aria-label="Repeating entry">
+              <div className="time-head">
+                <span>
+                  {repeatLabel(rule)}
+                  {rule.ends_on ? `, until ${fmtShortDate(rule.ends_on)}` : ""}
+                </span>
+              </div>
+              <p className="muted small note">Changes here apply to this one only.</p>
+              {(!rule.ends_on || rule.ends_on > localDateStr()) &&
+                (confirmStop ? (
+                  <button
+                    type="button"
+                    className="btn danger small"
+                    onClick={async () => {
+                      if (await ledger.stopRepeat(rule.id)) onClose();
+                    }}
+                  >
+                    Confirm: remove future ones
+                  </button>
+                ) : (
+                  <button type="button" className="btn small" onClick={() => setConfirmStop(true)}>
+                    Stop repeating
+                  </button>
+                ))}
+            </section>
           )}
 
           <TagPicker value={tagIds} onChange={setTagIds} />

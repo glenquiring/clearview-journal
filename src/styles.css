@@ -1,4 +1,4 @@
-/* Path: src/styles.css   Change type: REPLACEMENT (Phase 3 additions at the end)
+/* Path: src/styles.css   Change type: REPLACEMENT (Phases 5 to 7 additions at the end)
    Every color is a theme variable set by src/lib/themes.ts. No hex values here. */
 
 * { box-sizing: border-box; }
@@ -215,3 +215,45 @@ h3 { margin: 14px 0 8px; font-size: 14px; color: var(--sub); }
 .field.narrow { max-width: 240px; }
 .area-row.padded { padding-left: 8px; }
 .nav-btn { font-size: 11px; }
+
+/* ---------- Phases 5 to 7: reports, more, import, capture ---------- */
+.stat-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .stat-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.controls { display: flex; flex-direction: column; gap: 12px; }
+.report section { display: flex; flex-direction: column; gap: 8px; }
+.report-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14px; }
+.report-table th, .report-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.report-table tr:last-child td { border-bottom: 0; }
+.report-table th { font-size: 12px; color: var(--sub); font-weight: 600; }
+.report-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-table td .row-meta { font-size: 12px; }
+.bars { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; }
+.bar-plan, .bar-actual { height: 6px; border-radius: 3px; min-width: 2px; }
+.bar-plan { background: var(--sub); }
+.bar-actual { background: var(--accent); }
+.more-row { align-items: center; color: var(--ink); }
+.more-row svg { color: var(--accent); flex-shrink: 0; }
+.import-row { align-items: center; cursor: pointer; }
+.import-row input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
+.banner[role="status"] { border-radius: 12px; margin: 0; }
+.proposal { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+.proposal input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
+.mic { width: 56px; height: 56px; border-radius: 28px; border: 0; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.mic.live { background: var(--warn); color: var(--card); }
+.capture-top { display: flex; gap: 12px; align-items: center; }
+
+@media print {
+  .no-print, .bottom-nav, .banner, .overlay { display: none !important; }
+  html, body, #root, .app { height: auto; }
+  .app, .screen { display: block; overflow: visible; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .today { max-width: none; padding: 0; }
+  .stat, .report-table, .empty { background: #fff; border-color: #999; }
+  .report-table th, .row-meta, .eyebrow, .muted { color: #333; }
+  .bar-plan { background: #999; }
+  .bar-actual { background: #333; }
+  .bar-plan, .bar-actual { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report section { break-inside: avoid-page; }
+  tr { break-inside: avoid; }
+}
+.segmented.two.block { flex: none; }

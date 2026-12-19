@@ -1,4 +1,4 @@
-# ClearView Journal — Phases 1 to 3
+# ClearView Journal — Phases 1 to 3, and 5 to 7
 
 Calendar and time on one ledger. Phase 1 delivers: sign-in, the Today screen, quick add,
 one entry sheet for tasks / appointments / milestones / time logs, the timer, areas,
@@ -124,6 +124,62 @@ npm run build
 - [ ] Open a linked appointment from Today; its Expenses section shows the lines and their total
 - [ ] Settings: rename, add and delete an expense category
 
+## Phases 5 to 7: reports, Claude capture, repeats and import (added December 19, 2026)
+
+The bottom bar is now Today, Week, Tasks, Expenses, More. Year plan, Reports, Search, Speak it in, Import from Outlook and Settings are under More.
+
+### Files
+
+| Path | Change |
+|---|---|
+| `supabase/migrations/004_repeats_import.sql` | NEW: `repeats` table; `repeat_id`, `repeat_on`, `external_uid` on `commitments` |
+| `supabase/functions/capture/index.ts` | NEW: Edge Function that asks Claude to sort dictated text or read a photo |
+| `src/lib/reports.ts`, `repeats.ts`, `icsImport.ts`, `backup.ts`, `capture.ts` | NEW |
+| `src/lib/phase5to7.test.ts`, `capture.test.ts` | NEW |
+| `src/views/ReportsView.tsx`, `MoreView.tsx`, `ImportView.tsx`, `CaptureView.tsx` | NEW |
+| `src/App.tsx`, `src/lib/store.tsx`, `types.ts`, `ledger.ts`, `src/components/EntrySheet.tsx`, `ExpenseSheet.tsx`, `src/views/TodayView.tsx`, `TasksView.tsx`, `SettingsView.tsx`, `src/styles.css` | REPLACEMENT |
+
+### Phase 5: reports and backup
+
+- **Reports** (More → Reports): today, this week, this month, last month, this year, fiscal year (July to June) or custom dates; filter by area and tag; Summary or Detailed. Planned and actual time by area, tag and person; tasks created, completed, open and overdue; expenses by category, area and status. Every figure is added up from the ledger when the screen opens. **Print** uses the browser's print dialog, which also saves a PDF.
+- **Backup** (Settings → Your data): downloads the whole journal as one JSON file. Photos of paper receipts are not in the file; their records are, and the photos stay in storage.
+- **Restore** replaces everything with a backup file. It first downloads a safety copy of the current journal. It is not all-or-nothing: if it stops partway, restore again from either file.
+
+### Phase 7: repeating entries and Outlook import
+
+- A new entry can repeat: every day, every weekday, every week, every 2 weeks, every month, every 3 months or every year, with an optional end date. Each occurrence is an ordinary entry that can be edited, completed or deleted by itself. The journal keeps them created about 5 weeks ahead (daily and weekly), 14 weeks (monthly) or 13 months (yearly), topping up when the app opens.
+- Task lists show a repeating task when it is due, plus the next one coming. **Stop repeating** (in any occurrence) removes untouched future occurrences and keeps past and completed ones.
+- **Import from Outlook**: in Outlook, save a calendar as an `.ics` file, then choose it under More → Import from Outlook. Timed events become appointments, all-day events become milestones. Importing the same file again adds nothing. A repeating Outlook event brings in its first occurrence only. Times are read as the clock time on the device.
+
+### Phase 6: Claude capture
+
+- **Speak it in** (microphone on Today, or under More): say or type commitments and expenses; Claude sorts them into proposed entries; nothing is saved until confirmed. **Visit notes** drafts a summary of a donor visit and its follow-up tasks, saved onto the visit.
+- In a new expense, after adding a photo of a paper receipt: **Fill in from the photo with Claude**.
+- What is said or photographed is sent to Anthropic through the Edge Function. Nothing is sent until one of those buttons is pressed.
+
+Capture needs three things done once, by the owner:
+
+1. Deploy the function: Supabase dashboard → Edge Functions → Deploy a new function, name `capture`, paste `supabase/functions/capture/index.ts` (or `supabase functions deploy capture` with the Supabase CLI).
+2. Create an API key in the Claude Console (console.anthropic.com). Usage is billed there, separately from a Claude subscription.
+3. Supabase dashboard → Edge Functions → Secrets: add `ANTHROPIC_API_KEY` (the key) and `OWNER_EMAIL` (the journal's sign-in email). Only that sign-in can use the function.
+
+Until then the capture screens say it isn't set up, and everything else works.
+
+### Deployment sequence for Phases 5 to 7
+
+1. Run `supabase/migrations/004_repeats_import.sql` (additive; safe with the Phase 3 app still live).
+2. Merge the branch to `main`; Vercel deploys.
+3. Capture steps above, whenever wanted.
+
+### Test checklist
+
+1. More → Reports → This month: totals match Today and Expenses. Print shows the report without buttons or the bottom bar.
+2. Settings → Download a backup: a `.json` file arrives.
+3. New task, Repeats: Every week, with a due date: one appears in Tasks; next week's appears on its day in Week.
+4. Open it → Stop repeating: future ones are gone.
+5. Import a small `.ics` from Outlook: check one event's time against Outlook.
+6. After capture setup: Speak it in → "Call the foundation office Friday at 10" → one appointment proposed for the right Friday.
+
 ## Not yet built
 
-Promises (Phase 4); reports and backup (Phase 5); Claude capture (Phase 6); repeating entries and Outlook import (Phase 7).
+Phase 4 (promises) is built and tested but not in this repository yet.

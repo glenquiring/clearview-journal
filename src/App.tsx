@@ -1,6 +1,6 @@
-// Path: src/App.tsx   Change type: REPLACEMENT (Phase 3: Expenses screen and expense sheet)
+// Path: src/App.tsx   Change type: REPLACEMENT (Phases 5 to 7: More menu, Reports, Import, Claude capture)
 import { Session } from "@supabase/supabase-js";
-import { CalendarDays, CalendarRange, CheckSquare, Flag, Search, Wallet, X } from "lucide-react";
+import { CalendarDays, CalendarRange, CheckSquare, Menu, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
 import ExpenseSheet, { ExpenseTarget } from "./components/ExpenseSheet";
@@ -8,7 +8,11 @@ import { localDateStr } from "./lib/dates";
 import { LedgerProvider, useLedger } from "./lib/store";
 import { isConfigured, supabase } from "./lib/supabase";
 import LoginView from "./views/LoginView";
+import CaptureView from "./views/CaptureView";
 import ExpensesView from "./views/ExpensesView";
+import ImportView from "./views/ImportView";
+import MoreView from "./views/MoreView";
+import ReportsView from "./views/ReportsView";
 import SearchView from "./views/SearchView";
 import SettingsView from "./views/SettingsView";
 import TasksView from "./views/TasksView";
@@ -16,14 +20,13 @@ import TodayView from "./views/TodayView";
 import WeekView from "./views/WeekView";
 import YearView from "./views/YearView";
 
-type View = "today" | "week" | "year" | "tasks" | "expenses" | "search" | "settings";
+type View = "today" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
 const NAV = [
   { view: "today", label: "Today", Icon: CalendarDays },
   { view: "week", label: "Week", Icon: CalendarRange },
-  { view: "year", label: "Year", Icon: Flag },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
   { view: "expenses", label: "Expenses", Icon: Wallet },
-  { view: "search", label: "Search", Icon: Search },
+  { view: "more", label: "More", Icon: Menu },
 ] as const;
 
 export default function App() {
@@ -57,6 +60,11 @@ export default function App() {
   );
 }
 
+/** The bottom-bar item a screen belongs under: screens reached from More light up More. */
+function inNav(view: View): View {
+  return NAV.some((item) => item.view === view) ? view : "more";
+}
+
 function Shell({ email }: { email: string }) {
   const ledger = useLedger();
   const [view, setView] = useState<View>("today");
@@ -87,7 +95,9 @@ function Shell({ email }: { email: string }) {
       )}
 
       <div className="screen">
-        {view === "today" && <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} />}
+        {view === "today" && (
+          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} />
+        )}
         {view === "week" && (
           <WeekView
             day={day}
@@ -102,16 +112,20 @@ function Shell({ email }: { email: string }) {
         {view === "year" && <YearView onOpen={setSheet} />}
         {view === "tasks" && <TasksView onOpen={setSheet} />}
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
+        {view === "more" && <MoreView onGo={setView} />}
+        {view === "reports" && <ReportsView onBack={() => setView("more")} />}
         {view === "search" && <SearchView onOpen={setSheet} />}
-        {view === "settings" && <SettingsView email={email} onBack={() => setView("today")} />}
+        {view === "capture" && <CaptureView onBack={() => setView("more")} onEntry={setSheet} onExpense={setExpenseSheet} />}
+        {view === "import" && <ImportView onBack={() => setView("more")} />}
+        {view === "settings" && <SettingsView email={email} onBack={() => setView("more")} />}
       </div>
 
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map(({ view: target, label, Icon }) => (
           <button
             key={target}
-            className={view === target ? "nav-btn on" : "nav-btn"}
-            aria-current={view === target ? "page" : undefined}
+            className={inNav(view) === target ? "nav-btn on" : "nav-btn"}
+            aria-current={inNav(view) === target ? "page" : undefined}
             onClick={() => {
               if (target === "today" && view === "today") setDay(localDateStr());
               setView(target);

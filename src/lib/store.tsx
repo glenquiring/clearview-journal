@@ -1,21 +1,25 @@
-// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 3: expense lines, categories, photos, mileage rate)
+// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 7: repeating entries and calendar import)
 // The one place that reads and writes the ledger. Views never talk to
 // Supabase directly and never keep their own copy of ledger data.
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { localDateStr } from "./dates";
+import { addDays, combine, localDateStr } from "./dates";
+import { ImportedEvent } from "./icsImport";
 import { blocksOf, runningBlock } from "./ledger";
 import { MAX_PHOTO_BYTES, photoProblem, preparePhoto } from "./photo";
+import { horizonDays, occurrences, RepeatRule } from "./repeats";
 import { supabase } from "./supabase";
 import { applyTheme, isThemeName } from "./themes";
 import {
   Area, AreaColor, Commitment, CommitmentKind, ExpenseCategory, ExpenseLine, ExpensePhoto, ExpenseStatus, PaidWith,
-  PriorityFlag, Settings, Tag, TagLink, ThemeName, TimeBlock,
+  PriorityFlag, Repeat, Settings, Tag, TagLink, ThemeName, TimeBlock,
 } from "./types";
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
-  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at";
+  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid";
+const REPEAT_COLS =
+  "id,kind,title,area_id,person,location,notes,priority_flag,delegated_to,tag_ids,start_time,end_time,frequency,every,starts_on,ends_on,generated_through";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
 const TAG_COLS = "id,name,color";
 const LINK_COLS = "commitment_id,tag_id";
@@ -25,7 +29,7 @@ const EXPENSE_COLS =
   "id,spent_on,payee,category_id,area_id,commitment_id,paid_with,amount_cents,miles,rate_per_mile,total_cents,status,submitted_on,reimbursed_on,note";
 const PHOTO_COLS = "id,expense_id,storage_path,file_name,mime_type,size_bytes";
 const PHOTO_BUCKET = "expense-photos";
-const CACHE_KEY = "cj_cache_v3";
+const CACHE_KEY = "cj_cache_v4";
 /** Finished work older than this is not loaded onto the device. */
 const HISTORY_DAYS = 400;
 /** Supabase returns at most this many rows per request, so longer lists are read in pages. */
@@ -90,6 +94,7 @@ interface Snapshot {
   categories: ExpenseCategory[];
   expenses: ExpenseLine[];
   photos: ExpensePhoto[];
+  repeats: Repeat[];
   settings: Settings;
 }
 
@@ -134,6 +139,12 @@ interface LedgerContext extends Snapshot {
   deletePhoto: (photo: ExpensePhoto) => Promise<boolean>;
   /** A link to view a stored photo, good for one hour; null if it can't be made. */
   photoUrl: (storagePath: string) => Promise<string | null>;
+  /** Creates a repeating entry and its first occurrences. Appointments need `planned` for the time of day. */
+  addRepeating: (input: CommitmentInput, rule: RepeatRule) => Promise<boolean>;
+  /** Ends a repeating entry today and removes its untouched future occurrences. */
+  stopRepeat: (repeatId: string) => Promise<boolean>;
+  /** Adds events from a calendar file; ones already imported are skipped. Null on failure. */
+  importEvents: (events: ImportedEvent[], areaId: string | null) => Promise<{ imported: number; skipped: number } | null>;
 }
 
 const Ctx = createContext<LedgerContext | null>(null);
@@ -153,6 +164,7 @@ const EMPTY: Snapshot = {
   categories: [],
   expenses: [],
   photos: [],
+  repeats: [],
   settings: { theme: "navy", hidden_area_ids: [], mileage_rate: null },
 };
 
@@ -189,6 +201,92 @@ async function fetchAll<T>(build: () => { range: (from: number, to: number) => P
     rows.push(...page);
     if (page.length < PAGE) return rows;
   }
+}
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+interface Generated {
+  commitments: Commitment[];
+  blocks: TimeBlock[];
+  links: TagLink[];
+  repeat: Repeat;
+}
+
+/**
+ * Creates the occurrences of a repeating entry that are due but not yet made,
+ * as far ahead as its horizon. Safe to run from two devices at once: the
+ * database allows one occurrence per rule per date.
+ */
+async function generateOccurrences(repeat: Repeat, today: string, knownTagIds: Set<string>): Promise<Generated> {
+  const from = repeat.generated_through ? addDays(repeat.generated_through, 1) : repeat.starts_on;
+  const to = addDays(today, horizonDays(repeat.frequency));
+  const empty: Generated = { commitments: [], blocks: [], links: [], repeat };
+  if (from > to) return empty;
+  const dates = occurrences(repeat, from, to);
+  let commitments: Commitment[] = [];
+  let blocks: TimeBlock[] = [];
+  let links: TagLink[] = [];
+
+  if (dates.length > 0) {
+    commitments = unwrap(
+      await supabase
+        .from("commitments")
+        .upsert(
+          dates.map((day) => ({
+            kind: repeat.kind,
+            title: repeat.title,
+            area_id: repeat.area_id,
+            person: repeat.person,
+            location: repeat.location,
+            notes: repeat.notes,
+            priority_flag: repeat.priority_flag,
+            delegated_to: repeat.delegated_to,
+            due_date: repeat.kind === "appointment" ? null : day,
+            repeat_id: repeat.id,
+            repeat_on: day,
+          })),
+          { onConflict: "repeat_id,repeat_on", ignoreDuplicates: true },
+        )
+        .select(COMMITMENT_COLS),
+    ) as Commitment[];
+
+    try {
+      if (repeat.kind === "appointment" && repeat.start_time && repeat.end_time && commitments.length > 0) {
+        blocks = unwrap(
+          await supabase
+            .from("time_blocks")
+            .insert(
+              commitments.map((c) => ({
+                commitment_id: c.id,
+                kind: "planned",
+                // Built from the local date and clock time, so it stays at the same hour across daylight-saving changes.
+                starts_at: combine(c.repeat_on as string, (repeat.start_time as string).slice(0, 5)).toISOString(),
+                ends_at: combine(c.repeat_on as string, (repeat.end_time as string).slice(0, 5)).toISOString(),
+              })),
+            )
+            .select(BLOCK_COLS),
+        ) as TimeBlock[];
+      }
+      const tagIds = repeat.tag_ids.filter((id) => knownTagIds.has(id));
+      if (tagIds.length > 0 && commitments.length > 0) {
+        links = unwrap(
+          await supabase
+            .from("commitment_tags")
+            .insert(commitments.flatMap((c) => tagIds.map((tag_id) => ({ commitment_id: c.id, tag_id }))))
+            .select(LINK_COLS),
+        ) as TagLink[];
+      }
+    } catch (e) {
+      // Never leave an appointment behind without its time.
+      if (commitments.length > 0) await supabase.from("commitments").delete().in("id", commitments.map((c) => c.id));
+      throw e;
+    }
+  }
+
+  const updated = unwrap(
+    await supabase.from("repeats").update({ generated_through: to }).eq("id", repeat.id).select(REPEAT_COLS).single(),
+  ) as Repeat;
+  return { commitments, blocks, links, repeat: updated };
 }
 
 const blank = (s: string | null | undefined): string | null => {
@@ -252,7 +350,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
     try {
       const sinceDay = localDateStr(new Date(Date.now() - HISTORY_DAYS * 86_400_000));
-      const [a, commitments, blocks, t, links, s, cat, expenses, photos] = await Promise.all([
+      const [a, loadedCommitments, loadedBlocks, t, loadedLinks, s, cat, expenses, photos, rep] = await Promise.all([
         supabase.from("areas").select(AREA_COLS).order("sort_order").order("name"),
         fetchAll<Commitment>(() =>
           supabase.from("commitments").select(COMMITMENT_COLS).or(`done.eq.false,updated_at.gte."${since}"`).order("id"),
@@ -267,7 +365,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           supabase.from("expense_lines").select(EXPENSE_COLS).or(`status.in.(to_submit,submitted),spent_on.gte.${sinceDay}`).order("id"),
         ),
         fetchAll<ExpensePhoto>(() => supabase.from("expense_photos").select(PHOTO_COLS).order("id")),
+        supabase.from("repeats").select(REPEAT_COLS).order("created_at"),
       ]);
+      let commitments = loadedCommitments;
+      let blocks = loadedBlocks;
+      let links = loadedLinks;
+      let repeats = unwrap(rep) as Repeat[];
       let areas = unwrap(a) as Area[];
       let categories = unwrap(cat) as ExpenseCategory[];
       const tags = unwrap(t) as Tag[];
@@ -294,7 +397,25 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       }
       if (!isThemeName(settings.theme)) settings = { ...settings, theme: "navy" };
 
-      setData({ areas, commitments, blocks, tags, links, categories, expenses, photos, settings });
+      // Top up repeating entries that are running short of future occurrences.
+      const today = localDateStr();
+      const knownTags = new Set(tags.map((tag) => tag.id));
+      for (const repeat of repeats) {
+        if (repeat.ends_on && repeat.ends_on < today) continue;
+        const wanted = addDays(today, horizonDays(repeat.frequency) - 7);
+        if (repeat.generated_through && repeat.generated_through >= wanted) continue;
+        try {
+          const made = await generateOccurrences(repeat, today, knownTags);
+          commitments = [...commitments, ...made.commitments];
+          blocks = [...blocks, ...made.blocks];
+          links = [...links, ...made.links];
+          repeats = repeats.map((r) => (r.id === made.repeat.id ? made.repeat : r));
+        } catch {
+          // A failed top-up is retried on the next load; what exists still shows.
+        }
+      }
+
+      setData({ areas, commitments, blocks, tags, links, categories, expenses, photos, repeats, settings });
       setOffline(false);
     } catch (e) {
       const cached = readCache();
@@ -765,6 +886,136 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       photoUrl: async (storagePath) => {
         const signed = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(storagePath, 3600);
         return signed.error ? null : signed.data.signedUrl;
+      },
+
+      addRepeating: (input, rule) =>
+        run(async () => {
+          if (input.kind === "log") throw new Error("A time log can't repeat.");
+          if (input.kind === "appointment" && !input.planned) throw new Error("A repeating appointment needs a start and end time.");
+          const fields = commitmentRow(input);
+          const repeat = unwrap(
+            await supabase
+              .from("repeats")
+              .insert({
+                kind: input.kind,
+                title: fields.title,
+                area_id: fields.area_id,
+                person: fields.person,
+                location: fields.location,
+                notes: fields.notes,
+                priority_flag: fields.priority_flag,
+                delegated_to: fields.delegated_to,
+                tag_ids: input.tag_ids ?? [],
+                start_time: input.planned ? hhmm(input.planned.start) : null,
+                end_time: input.planned ? hhmm(input.planned.end) : null,
+                frequency: rule.frequency,
+                every: rule.every,
+                starts_on: rule.starts_on,
+                ends_on: rule.ends_on,
+              })
+              .select(REPEAT_COLS)
+              .single(),
+          ) as Repeat;
+          let made: Generated;
+          try {
+            made = await generateOccurrences(repeat, localDateStr(), new Set(data.tags.map((tag) => tag.id)));
+          } catch (e) {
+            await supabase.from("repeats").delete().eq("id", repeat.id);
+            throw e;
+          }
+          setData((d) => ({
+            ...d,
+            repeats: [...d.repeats, made.repeat],
+            commitments: [...d.commitments, ...made.commitments],
+            blocks: [...d.blocks, ...made.blocks],
+            links: [...d.links, ...made.links],
+          }));
+        }),
+
+      stopRepeat: (repeatId) =>
+        run(async () => {
+          const repeat = data.repeats.find((r) => r.id === repeatId);
+          if (!repeat) return;
+          const today = localDateStr();
+          // Future occurrences nobody has touched: not done, no time recorded.
+          const worked = new Set(data.blocks.filter((b) => b.kind === "actual").map((b) => b.commitment_id));
+          const doomed = data.commitments
+            .filter((c) => c.repeat_id === repeatId && (c.repeat_on ?? "") > today && !c.done && !worked.has(c.id))
+            .map((c) => c.id);
+          if (doomed.length > 0) unwrap(await supabase.from("commitments").delete().in("id", doomed).select("id"));
+          let ended: Repeat | null = null;
+          if (repeat.starts_on > today) {
+            unwrap(await supabase.from("repeats").delete().eq("id", repeatId).select("id"));
+          } else {
+            ended = unwrap(
+              await supabase.from("repeats").update({ ends_on: today, generated_through: today }).eq("id", repeatId).select(REPEAT_COLS).single(),
+            ) as Repeat;
+          }
+          const gone = new Set(doomed);
+          setData((d) => ({
+            ...d,
+            repeats: ended ? d.repeats.map((r) => (r.id === repeatId ? (ended as Repeat) : r)) : d.repeats.filter((r) => r.id !== repeatId),
+            commitments: d.commitments
+              .filter((c) => !gone.has(c.id))
+              .map((c) => (!ended && c.repeat_id === repeatId ? { ...c, repeat_id: null } : c)),
+            blocks: d.blocks.filter((b) => !gone.has(b.commitment_id)),
+            links: d.links.filter((l) => !gone.has(l.commitment_id)),
+          }));
+        }),
+
+      importEvents: async (events, areaId) => {
+        try {
+          const now = new Date().toISOString();
+          const rows = events.map((e) => {
+            const extra = [
+              e.lastDay ? `Through ${e.lastDay}.` : "",
+              e.repeats ? "Repeats in Outlook; only this first occurrence was imported." : "",
+            ].filter(Boolean);
+            return {
+              kind: e.allDay ? "milestone" : "appointment",
+              title: e.title,
+              area_id: areaId,
+              location: blank(e.location),
+              notes: blank([e.description, ...extra].filter(Boolean).join("\n\n")),
+              due_date: e.allDay ? e.day : null,
+              external_uid: e.uid,
+              // It came from Outlook, so it is already there.
+              sent_to_outlook_at: now,
+            };
+          });
+          const inserted = unwrap(
+            await supabase
+              .from("commitments")
+              .upsert(rows, { onConflict: "user_id,external_uid", ignoreDuplicates: true })
+              .select(COMMITMENT_COLS),
+          ) as Commitment[];
+          const byUid = new Map(events.map((e) => [e.uid, e]));
+          const timed = inserted.filter((c) => c.kind === "appointment");
+          let blocks: TimeBlock[] = [];
+          if (timed.length > 0) {
+            try {
+              blocks = unwrap(
+                await supabase
+                  .from("time_blocks")
+                  .insert(
+                    timed.map((c) => {
+                      const e = byUid.get(c.external_uid as string) as ImportedEvent;
+                      return { commitment_id: c.id, kind: "planned", starts_at: (e.start as Date).toISOString(), ends_at: (e.end as Date).toISOString() };
+                    }),
+                  )
+                  .select(BLOCK_COLS),
+              ) as TimeBlock[];
+            } catch (e) {
+              await supabase.from("commitments").delete().in("id", inserted.map((c) => c.id));
+              throw e;
+            }
+          }
+          setData((d) => ({ ...d, commitments: [...d.commitments, ...inserted], blocks: [...d.blocks, ...blocks] }));
+          return { imported: inserted.length, skipped: events.length - inserted.length };
+        } catch (e) {
+          setError(message(e));
+          return null;
+        }
       },
     };
   }, [data, loading, offline, error, reload]);

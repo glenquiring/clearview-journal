@@ -1,13 +1,13 @@
-// Path: src/views/TodayView.tsx   Change type: REPLACEMENT (Phase 2: shared rows, tags, day set by the shell)
+// Path: src/views/TodayView.tsx   Change type: REPLACEMENT (Phase 6: microphone opens Claude capture)
 // A view of the ledger for one day. It holds no ledger data of its own.
 
-import { ChevronLeft, ChevronRight, Play, Plus, Settings as SettingsIcon, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mic, Play, Plus, Settings as SettingsIcon, Square } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { SheetTarget } from "../components/EntrySheet";
 import TaskRow from "../components/TaskRow";
 import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
 import { useDisplay } from "../lib/display";
-import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones } from "../lib/ledger";
+import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones, withoutFutureRepeats } from "../lib/ledger";
 import { useNow } from "../lib/now";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
@@ -17,9 +17,10 @@ interface Props {
   setDay: (day: string) => void;
   onOpen: (target: SheetTarget) => void;
   onSettings: () => void;
+  onSpeak: () => void;
 }
 
-export default function TodayView({ day, setDay, onOpen, onSettings }: Props) {
+export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: Props) {
   const ledger = useLedger();
   const { areas, blocks, settings, visible } = ledger;
   const { meta, areaColor } = useDisplay();
@@ -30,7 +31,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings }: Props) {
   const [busy, setBusy] = useState(false);
 
   const agenda = buildAgenda(visible, blocks, day, now);
-  const tasks = openTasks(visible);
+  const tasks = openTasks(withoutFutureRepeats(visible, today));
   const milestone = upcomingMilestones(visible, day)[0];
   const runningCommitment = running ? ledger.commitments.find((c) => c.id === running.commitment_id) : undefined;
   const offset = dayDiff(today, day);
@@ -100,6 +101,9 @@ export default function TodayView({ day, setDay, onOpen, onSettings }: Props) {
           maxLength={200}
           onChange={(e) => setQuick(e.target.value)}
         />
+        <button type="button" className="icon-btn boxed" aria-label="Speak it in" onClick={onSpeak}>
+          <Mic size={22} aria-hidden="true" />
+        </button>
         <button
           type="button"
           className="icon-btn boxed"

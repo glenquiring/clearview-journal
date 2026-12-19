@@ -1,17 +1,26 @@
-// Path: src/components/ExpenseSheet.tsx   Change type: NEW
+// Path: src/components/ExpenseSheet.tsx   Change type: REPLACEMENT (Phase 6: prefilled lines; read a photo with Claude)
 // Create or edit one expense line: an amount, or miles at a rate.
 
-import { Camera, Trash2, X } from "lucide-react";
+import { Camera, Sparkles, Trash2, X } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { callCapture, normalizeReceipt, toBase64 } from "../lib/capture";
 import { addDays, fmtShortDate, localDateStr } from "../lib/dates";
 import { centsToDecimal, fmtMoney, fmtRate, mileageCents, parseMoney, parsePositive } from "../lib/expenses";
 import { commitmentDate } from "../lib/ledger";
-import { photoProblem } from "../lib/photo";
+import { photoProblem, preparePhoto } from "../lib/photo";
 import { ExpenseInput, useLedger } from "../lib/store";
 import { ExpensePhoto, ExpenseStatus, PAID_WITH_LABELS, PaidWith, STATUS_LABELS } from "../lib/types";
 
 export type ExpenseTarget =
-  | { mode: "new"; mileage?: boolean; day?: string; commitmentId?: string; areaId?: string | null }
+  | {
+      mode: "new";
+      mileage?: boolean;
+      day?: string;
+      commitmentId?: string;
+      areaId?: string | null;
+      /** Values to start with, as typed text, for example from Claude capture. */
+      prefill?: { payee?: string; amount?: string; miles?: string; categoryId?: string };
+    }
   | { mode: "edit"; id: string };
 
 const PAID_WITH: PaidWith[] = ["own_card", "own_cash", "org_card"];
@@ -27,12 +36,14 @@ export default function ExpenseSheet({ target, onClose }: { target: ExpenseTarge
 
   const [isMileage, setIsMileage] = useState(existing ? existing.miles !== null : Boolean(fresh?.mileage));
   const [date, setDate] = useState(existing?.spent_on ?? fresh?.day ?? localDateStr());
-  const [payee, setPayee] = useState(existing?.payee ?? "");
-  const [amount, setAmount] = useState(existing?.amount_cents ? centsToDecimal(existing.amount_cents) : "");
-  const [miles, setMiles] = useState(existing?.miles ? String(existing.miles) : "");
+  const [payee, setPayee] = useState(existing?.payee ?? fresh?.prefill?.payee ?? "");
+  const [amount, setAmount] = useState(existing?.amount_cents ? centsToDecimal(existing.amount_cents) : (fresh?.prefill?.amount ?? ""));
+  const [miles, setMiles] = useState(existing?.miles ? String(existing.miles) : (fresh?.prefill?.miles ?? ""));
   // A saved mileage line keeps the rate it was entered at; a new one starts from Settings.
   const [rate, setRate] = useState(String(existing?.rate_per_mile ?? ledger.settings.mileage_rate ?? ""));
-  const [categoryId, setCategoryId] = useState(existing ? (existing.category_id ?? "") : fresh?.mileage ? (mileageCategory?.id ?? "") : "");
+  const [categoryId, setCategoryId] = useState(
+    existing ? (existing.category_id ?? "") : (fresh?.prefill?.categoryId ?? (fresh?.mileage ? (mileageCategory?.id ?? "") : "")),
+  );
   const [areaId, setAreaId] = useState(existing ? (existing.area_id ?? "") : (fresh?.areaId ?? ledger.areas[0]?.id ?? ""));
   const [commitmentId, setCommitmentId] = useState(existing?.commitment_id ?? fresh?.commitmentId ?? "");
   const [paidWith, setPaidWith] = useState<PaidWith>(existing?.paid_with ?? "own_card");
@@ -42,6 +53,8 @@ export default function ExpenseSheet({ target, onClose }: { target: ExpenseTarge
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -83,6 +96,37 @@ export default function ExpenseSheet({ target, onClose }: { target: ExpenseTarge
       if (existing) await ledger.uploadPhoto(existing.id, file);
       else setPending((list) => [...list, file]);
     }
+  };
+
+  /** Asks Claude to read the first waiting photo and fills in only the fields still empty. */
+  const readPhoto = async () => {
+    const file = pending.find((f) => f.type.startsWith("image/"));
+    if (!file) return;
+    setReading(true);
+    setReadNote(null);
+    setFormError(null);
+    try {
+      const prepared = await preparePhoto(file);
+      const raw = await callCapture({
+        mode: "receipt",
+        image: await toBase64(prepared.blob),
+        media_type: prepared.mimeType,
+        categories: ledger.categories.map((c) => c.name),
+      });
+      const found = normalizeReceipt(raw, ledger.categories);
+      if (!found) {
+        setReadNote("Claude couldn't read that photo. Fill it in by hand.");
+      } else {
+        if (!payee.trim() && found.payee) setPayee(found.payee);
+        if (!amount.trim() && found.amountCents) setAmount(centsToDecimal(found.amountCents));
+        if (!categoryId && found.categoryId) setCategoryId(found.categoryId);
+        if (found.day) setDate(found.day);
+        setReadNote("Filled in from the photo. Check each value before saving.");
+      }
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : "The photo couldn't be read.");
+    }
+    setReading(false);
   };
 
   const save = async (e: FormEvent) => {
@@ -262,6 +306,16 @@ export default function ExpenseSheet({ target, onClose }: { target: ExpenseTarge
                 </button>
               </div>
             ))}
+            {!existing && !isMileage && pending.some((f) => f.type.startsWith("image/")) && (
+              <button type="button" className="btn small gap-top" disabled={reading} onClick={() => void readPhoto()}>
+                <Sparkles size={16} aria-hidden="true" /> {reading ? "Reading…" : "Fill in from the photo with Claude"}
+              </button>
+            )}
+            {readNote && (
+              <p className="muted small note" role="status">
+                {readNote}
+              </p>
+            )}
             <label className="btn small file-btn">
               <Camera size={16} aria-hidden="true" /> Add a photo or PDF
               <input

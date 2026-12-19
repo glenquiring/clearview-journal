@@ -206,3 +206,22 @@ export function searchCommitments(
     })
     .sort((a, b) => commitmentDate(b, blocks).localeCompare(commitmentDate(a, blocks)));
 }
+
+// ---------------------------------------------------------------
+// Phase 7: repeating entries in task lists
+// ---------------------------------------------------------------
+
+/**
+ * Task lists show a repeating task's occurrences that are due by today, plus
+ * only the next one coming when none is due. The rest wait on their own dates.
+ */
+export function withoutFutureRepeats(tasks: Commitment[], today: string): Commitment[] {
+  const dueNow = new Set(tasks.filter((t) => t.repeat_id && !t.done && (t.repeat_on ?? "") <= today).map((t) => t.repeat_id));
+  const next = new Map<string, string>();
+  for (const t of tasks) {
+    if (!t.repeat_id || t.done || !t.repeat_on || t.repeat_on <= today || dueNow.has(t.repeat_id)) continue;
+    const seen = next.get(t.repeat_id);
+    if (!seen || t.repeat_on < seen) next.set(t.repeat_id, t.repeat_on);
+  }
+  return tasks.filter((t) => !t.repeat_id || t.done || (t.repeat_on ?? "") <= today || next.get(t.repeat_id) === t.repeat_on);
+}

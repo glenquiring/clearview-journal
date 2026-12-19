@@ -1,0 +1,323 @@
+// Path: src/views/ReportsView.tsx   Change type: NEW
+// Reports for any range of dates. Every figure is added up from the ledger when the screen is drawn.
+
+import { ChevronLeft, Printer } from "lucide-react";
+import { useMemo, useState } from "react";
+import { fmtDuration, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
+import { fmtMoney, sumCents, totalsBy } from "../lib/expenses";
+import { useNow } from "../lib/now";
+import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, TimeRow, timeReport } from "../lib/reports";
+import { useLedger } from "../lib/store";
+import { Commitment, ExpenseLine, STATUS_LABELS } from "../lib/types";
+
+const PRESETS: Preset[] = ["today", "this_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
+
+export default function ReportsView({ onBack }: { onBack: () => void }) {
+  const ledger = useLedger();
+  const { visible, blocks, links, tags, areas, expenses, categories } = ledger;
+  const now = useNow(false);
+  const today = localDateStr(now);
+  const [preset, setPreset] = useState<Preset>("this_month");
+  const [custom, setCustom] = useState<DateRange>({ from: today, to: today });
+  const [areaId, setAreaId] = useState("");
+  const [tagId, setTagId] = useState("");
+  const [detailed, setDetailed] = useState(false);
+
+  const range = preset === "custom" ? custom : presetRange(preset, today);
+  const valid = range.from !== "" && range.to !== "" && range.from <= range.to;
+  const filters = useMemo(() => ({ areaId, tagId }), [areaId, tagId]);
+
+  const lookups = useMemo(() => {
+    const areaById = new Map(areas.map((a) => [a.id, a.name]));
+    const tagById = new Map(tags.map((t) => [t.id, t.name]));
+    const tagIdsOf = new Map<string, string[]>();
+    for (const l of links) tagIdsOf.set(l.commitment_id, [...(tagIdsOf.get(l.commitment_id) ?? []), l.tag_id]);
+    return {
+      areaName: (c: Commitment) => (c.area_id && areaById.get(c.area_id)) || "",
+      tagNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => tagById.get(id)).filter((n): n is string => Boolean(n)),
+      hasTag: (c: Commitment, id: string) => (tagIdsOf.get(c.id) ?? []).includes(id),
+      lineArea: (l: ExpenseLine) => (l.area_id && areaById.get(l.area_id)) || "No area",
+    };
+  }, [areas, tags, links]);
+
+  const time = useMemo(
+    () => timeReport(visible, blocks, { from: range.from, to: range.to }, filters, lookups, now),
+    [visible, blocks, range.from, range.to, filters, lookups, now]);
+  const tasks = taskReport(visible, range, filters, lookups, today);
+  const lines = expensesInRange(expenses, range, filters);
+  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const byCategory = totalsBy(lines, (l) => (l.category_id && categoryName.get(l.category_id)) || "No category");
+  const byArea = totalsBy(lines, lookups.lineArea);
+  const byStatus = totalsBy(lines, (l) => (l.status ? STATUS_LABELS[l.status] : "Organization card"));
+  const filterNote = [areaId && areas.find((a) => a.id === areaId)?.name, tagId && `#${tags.find((t) => t.id === tagId)?.name}`].filter(Boolean).join(" · ");
+
+  return (
+    <div className="today report">
+      <header className="day-head">
+        <div>
+          <div className="eyebrow">
+            {valid ? `${fmtLongDate(range.from)} to ${fmtLongDate(range.to)}` : "Pick a start and an end date"}
+            {filterNote ? ` · ${filterNote}` : ""}
+          </div>
+          <h1>Report</h1>
+        </div>
+        <div className="day-nav no-print">
+          <button className="btn small" onClick={onBack}>
+            <ChevronLeft size={18} aria-hidden="true" /> Back
+          </button>
+          <button className="btn small primary" onClick={() => window.print()}>
+            <Printer size={16} aria-hidden="true" /> Print
+          </button>
+        </div>
+      </header>
+
+      <div className="no-print controls">
+        <div className="chips" role="group" aria-label="Dates">
+          {PRESETS.map((p) => (
+            <button key={p} className={preset === p ? "chip on" : "chip plain"} aria-pressed={preset === p} onClick={() => setPreset(p)}>
+              {PRESET_LABELS[p]}
+            </button>
+          ))}
+        </div>
+        <div className="field-row">
+          {preset === "custom" && (
+            <>
+              <label className="field half">
+                <span>From</span>
+                <input type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+              </label>
+              <label className="field half">
+                <span>To</span>
+                <input type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+              </label>
+            </>
+          )}
+          <label className="field half">
+            <span>Area</span>
+            <select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+              <option value="">All areas</option>
+              {areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field half">
+            <span>Tag</span>
+            <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
+              <option value="">All tags</option>
+              {tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="segmented two block" role="group" aria-label="Level of detail">
+          <button className={!detailed ? "seg on" : "seg"} aria-pressed={!detailed} onClick={() => setDetailed(false)}>
+            Summary
+          </button>
+          <button className={detailed ? "seg on" : "seg"} aria-pressed={detailed} onClick={() => setDetailed(true)}>
+            Detailed
+          </button>
+        </div>
+      </div>
+
+      {valid && (
+        <>
+          <section aria-label="Time">
+            <h2>Time</h2>
+            <div className="stat-row">
+              <div className="stat">
+                <span className="row-meta">Planned</span>
+                <strong>{fmtDuration(time.plannedMinutes)}</strong>
+              </div>
+              <div className="stat">
+                <span className="row-meta">Actual</span>
+                <strong>{fmtDuration(time.actualMinutes)}</strong>
+              </div>
+              <div className="stat">
+                <span className="row-meta">Difference</span>
+                <strong>
+                  {time.actualMinutes >= time.plannedMinutes ? "+" : "−"}
+                  {fmtDuration(Math.abs(time.actualMinutes - time.plannedMinutes))}
+                </strong>
+              </div>
+            </div>
+            <TimeTable title="By area" rows={time.byArea} />
+            <TimeTable title="By tag" rows={time.byTag} note="An entry with several tags is counted under each." />
+            <TimeTable title="By person" rows={time.byPerson} />
+            {detailed && time.entries.length > 0 && (
+              <>
+                <h3>Entries</h3>
+                <table className="report-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Entry</th>
+                      <th scope="col" className="num">Planned</th>
+                      <th scope="col" className="num">Actual</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {time.entries.map((e) => (
+                      <tr key={`${e.day}-${e.title}`}>
+                        <td>{fmtShortDate(e.day)}</td>
+                        <td>
+                          {e.title}
+                          <span className="row-meta">{[e.area, e.person].filter(Boolean).join(" · ")}</span>
+                        </td>
+                        <td className="num">{e.plannedMinutes ? fmtDuration(e.plannedMinutes) : ""}</td>
+                        <td className="num">{e.actualMinutes ? fmtDuration(e.actualMinutes) : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </section>
+
+          <section aria-label="Tasks">
+            <h2>Tasks</h2>
+            <div className="stat-row four">
+              <div className="stat">
+                <span className="row-meta">Created</span>
+                <strong>{tasks.created}</strong>
+              </div>
+              <div className="stat">
+                <span className="row-meta">Completed</span>
+                <strong>{tasks.completed}</strong>
+              </div>
+              <div className="stat">
+                <span className="row-meta">Of those created, done</span>
+                <strong>{tasks.completionRate === null ? "–" : `${Math.round(tasks.completionRate * 100)}%`}</strong>
+              </div>
+              <div className="stat">
+                <span className="row-meta">Open now · overdue</span>
+                <strong>
+                  {tasks.openNow} · {tasks.overdueNow}
+                </strong>
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="Expenses">
+            <h2>Expenses</h2>
+            {lines.length === 0 ? (
+              <p className="empty">No expenses in these dates.</p>
+            ) : (
+              <>
+                <div className="stat-row">
+                  <div className="stat">
+                    <span className="row-meta">Total</span>
+                    <strong>{fmtMoney(sumCents(lines))}</strong>
+                  </div>
+                  <div className="stat">
+                    <span className="row-meta">Lines</span>
+                    <strong>{lines.length}</strong>
+                  </div>
+                </div>
+                <MoneyTable title="By category" rows={byCategory} />
+                <MoneyTable title="By area" rows={byArea} />
+                <MoneyTable title="By status" rows={byStatus} />
+                {detailed && (
+                  <>
+                    <h3>Lines</h3>
+                    <table className="report-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Date</th>
+                          <th scope="col">Paid to</th>
+                          <th scope="col" className="num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...lines].sort((a, b) => a.spent_on.localeCompare(b.spent_on)).map((l) => (
+                          <tr key={l.id}>
+                            <td>{fmtShortDate(l.spent_on)}</td>
+                            <td>
+                              {l.payee}
+                              <span className="row-meta">{(l.category_id && categoryName.get(l.category_id)) || ""}</span>
+                            </td>
+                            <td className="num">{fmtMoney(l.total_cents)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                )}
+              </>
+            )}
+            {tagId && <p className="muted small">Expense lines have no tags, so the tag filter does not apply to them.</p>}
+          </section>
+
+          <p className="muted small">
+            Added up from the journal on {fmtLongDate(today)}. Covers open entries and the past 13 months; entries in hidden areas are left out.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TimeTable({ title, rows, note }: { title: string; rows: TimeRow[]; note?: string }) {
+  if (rows.length === 0) return null;
+  const top = Math.max(...rows.map((r) => Math.max(r.plannedMinutes, r.actualMinutes)));
+  return (
+    <>
+      <h3>{title}</h3>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th scope="col">{title.replace("By ", "").replace(/^./, (c) => c.toUpperCase())}</th>
+            <th scope="col" className="num">Planned</th>
+            <th scope="col" className="num">Actual</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td>
+                {r.label}
+                <span className="bars" aria-hidden="true">
+                  <span className="bar-plan" style={{ width: `${share(r.plannedMinutes, top)}%` }} />
+                  <span className="bar-actual" style={{ width: `${share(r.actualMinutes, top)}%` }} />
+                </span>
+              </td>
+              <td className="num">{fmtDuration(r.plannedMinutes)}</td>
+              <td className="num">{fmtDuration(r.actualMinutes)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {note && <p className="muted small note">{note}</p>}
+    </>
+  );
+}
+
+function MoneyTable({ title, rows }: { title: string; rows: { label: string; cents: number; count: number }[] }) {
+  const top = Math.max(...rows.map((r) => r.cents));
+  return (
+    <>
+      <h3>{title}</h3>
+      <table className="report-table">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td>
+                {r.label}
+                <span className="bars" aria-hidden="true">
+                  <span className="bar-actual" style={{ width: `${share(r.cents, top)}%` }} />
+                </span>
+              </td>
+              <td className="num count">{r.count}</td>
+              <td className="num">{fmtMoney(r.cents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}

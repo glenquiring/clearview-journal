@@ -1,9 +1,10 @@
-// Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 3: mileage rate and expense categories)
+// Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 5: backup and restore)
 import { ChevronLeft, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useLedger } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import { AREA_COLORS, areaVar, THEME_NAMES, THEMES } from "../lib/themes";
+import { backupFileName, countRows, downloadJson, exportBackup, parseBackup, restoreBackup } from "../lib/backup";
 import { fmtRate, parsePositive } from "../lib/expenses";
 import { tagUsage } from "../lib/ledger";
 import { Area, AreaColor, ExpenseCategory, Tag } from "../lib/types";
@@ -35,6 +36,39 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
     if (value === null) return setRateNote("Enter dollars per mile, like 0.70.");
     if (value === ledger.settings.mileage_rate) return;
     if (await ledger.setMileageRate(value)) setRateNote(`Saved. New mileage lines start at $${fmtRate(value)} a mile; saved lines keep their own rate.`);
+  };
+
+  const [dataNote, setDataNote] = useState<string | null>(null);
+  const [dataBusy, setDataBusy] = useState(false);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+
+  const backUp = async () => {
+    setDataBusy(true);
+    try {
+      const backup = await exportBackup();
+      downloadJson(backup, backupFileName());
+      setDataNote(`Backup downloaded: ${countRows(backup)} records.`);
+    } catch (e) {
+      setDataNote(e instanceof Error ? e.message : "The backup could not be made.");
+    }
+    setDataBusy(false);
+  };
+
+  const restore = async () => {
+    if (!restoreFile) return;
+    setDataBusy(true);
+    try {
+      const incoming = parseBackup(await restoreFile.text());
+      // Keep a copy of what is about to be replaced.
+      downloadJson(await exportBackup(), backupFileName("journal-before-restore"));
+      await restoreBackup(incoming, setDataNote);
+      await ledger.reload();
+      setDataNote(`Restored ${countRows(incoming)} records. A copy of what was here before was downloaded first.`);
+      setRestoreFile(null);
+    } catch (e) {
+      setDataNote(`${e instanceof Error ? e.message : "The restore stopped."} If it stopped part way, restore the same file again.`);
+    }
+    setDataBusy(false);
   };
 
   const addCategory = async (e: FormEvent) => {
@@ -155,6 +189,30 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
         </form>
       </section>
 
+      <section aria-labelledby="data-h">
+        <h2 id="data-h">Your data</h2>
+        <p className="muted">A backup is one file holding every entry, time block, tag and expense line. Photo files stay in storage and are not in the file.</p>
+        <button className="btn" disabled={dataBusy} onClick={() => void backUp()}>
+          Download a backup
+        </button>
+        <h3>Restore from a backup</h3>
+        <p className="muted">Restoring replaces everything in the journal with the file's contents. A copy of the current journal is downloaded first.</p>
+        <label className="field">
+          <span>Backup file</span>
+          <input type="file" accept="application/json,.json" onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {restoreFile && (
+          <button className="btn danger gap-top" disabled={dataBusy} onClick={() => void restore()}>
+            Replace my journal with {restoreFile.name}
+          </button>
+        )}
+        {dataNote && (
+          <p className="muted small note" role="status">
+            {dataNote}
+          </p>
+        )}
+      </section>
+
       <section aria-labelledby="account-h">
         <h2 id="account-h">Account</h2>
         <div className="card pad account">
@@ -163,7 +221,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
             Sign out
           </button>
         </div>
-        <p className="muted small">ClearView Journal · Phase 3</p>
+        <p className="muted small">ClearView Journal · Phase 7</p>
       </section>
     </div>
   );

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { SheetTarget } from "../components/EntrySheet";
 import TaskRow from "../components/TaskRow";
 import { localDateStr } from "../lib/dates";
-import { daysOverdue, tasksByTier } from "../lib/ledger";
+import { daysOverdue, tasksByTier, withoutFutureRepeats } from "../lib/ledger";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
 import { FLAG_LABELS } from "../lib/types";
@@ -26,7 +26,7 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
 
   const tagged = tagId ? new Set(links.filter((l) => l.tag_id === tagId).map((l) => l.commitment_id)) : null;
   const tasks = visible.filter((c) => c.kind === "task" && (!tagged || tagged.has(c.id)));
-  const open = tasks.filter((t) => !t.done);
+  const open = withoutFutureRepeats(tasks, today).filter((t) => !t.done);
   const overdue = open.filter((t) => daysOverdue(t, today) > 0).length;
   const done = tasks
     .filter((t) => t.done)
