@@ -1,5 +1,5 @@
-// Path: src/lib/types.ts   Change type: REPLACEMENT (Phase 2: adds Tag and TagLink)
-// The ledger records (expense lines arrive in Phase 3).
+// Path: src/lib/types.ts   Change type: REPLACEMENT (Phase 3: adds expense records)
+// The ledger records: commitments, time blocks, expense lines.
 
 export type CommitmentKind = "appointment" | "task" | "milestone" | "log";
 export type BlockKind = "planned" | "actual";
@@ -63,6 +63,8 @@ export interface TagLink {
 export interface Settings {
   theme: ThemeName;
   hidden_area_ids: string[];
+  /** Dollars per mile, set by the user; null until set. */
+  mileage_rate: number | null;
 }
 
 export const FLAG_LABELS: Record<PriorityFlag, string> = {
@@ -86,4 +88,59 @@ export const KIND_LABELS: Record<CommitmentKind, string> = {
   appointment: "Appointment",
   milestone: "Milestone",
   log: "Time log",
+};
+
+export type PaidWith = "own_card" | "own_cash" | "org_card";
+export type ExpenseStatus = "to_submit" | "submitted" | "reimbursed";
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+
+export interface ExpenseLine {
+  id: string;
+  /** Calendar date, YYYY-MM-DD. */
+  spent_on: string;
+  /** Who was paid; for mileage, the trip. */
+  payee: string;
+  category_id: string | null;
+  area_id: string | null;
+  commitment_id: string | null;
+  paid_with: PaidWith;
+  /** An ordinary expense. Null on a mileage line. */
+  amount_cents: number | null;
+  /** A mileage line. Null on an ordinary expense. */
+  miles: number | null;
+  rate_per_mile: number | null;
+  /** Worked out by the database from the fields above; never sent to it. */
+  total_cents: number;
+  /** Null when paid on an organization card. */
+  status: ExpenseStatus | null;
+  submitted_on: string | null;
+  reimbursed_on: string | null;
+  note: string | null;
+}
+
+/** A stored photo of a paper receipt. */
+export interface ExpensePhoto {
+  id: string;
+  expense_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+}
+
+export const PAID_WITH_LABELS: Record<PaidWith, string> = {
+  own_card: "My card",
+  own_cash: "My cash",
+  org_card: "Organization card",
+};
+
+export const STATUS_LABELS: Record<ExpenseStatus, string> = {
+  to_submit: "To submit",
+  submitted: "Submitted",
+  reimbursed: "Reimbursed",
 };

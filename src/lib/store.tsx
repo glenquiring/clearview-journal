@@ -1,12 +1,17 @@
-// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 2: tags, Outlook marker, paged loading)
+// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 3: expense lines, categories, photos, mileage rate)
 // The one place that reads and writes the ledger. Views never talk to
 // Supabase directly and never keep their own copy of ledger data.
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { localDateStr } from "./dates";
 import { blocksOf, runningBlock } from "./ledger";
+import { MAX_PHOTO_BYTES, photoProblem, preparePhoto } from "./photo";
 import { supabase } from "./supabase";
 import { applyTheme, isThemeName } from "./themes";
-import { Area, AreaColor, Commitment, CommitmentKind, PriorityFlag, Settings, Tag, TagLink, ThemeName, TimeBlock } from "./types";
+import {
+  Area, AreaColor, Commitment, CommitmentKind, ExpenseCategory, ExpenseLine, ExpensePhoto, ExpenseStatus, PaidWith,
+  PriorityFlag, Settings, Tag, TagLink, ThemeName, TimeBlock,
+} from "./types";
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
@@ -14,7 +19,13 @@ const COMMITMENT_COLS =
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
 const TAG_COLS = "id,name,color";
 const LINK_COLS = "commitment_id,tag_id";
-const CACHE_KEY = "cj_cache_v2";
+const SETTINGS_COLS = "theme,hidden_area_ids,mileage_rate";
+const CATEGORY_COLS = "id,name,sort_order";
+const EXPENSE_COLS =
+  "id,spent_on,payee,category_id,area_id,commitment_id,paid_with,amount_cents,miles,rate_per_mile,total_cents,status,submitted_on,reimbursed_on,note";
+const PHOTO_COLS = "id,expense_id,storage_path,file_name,mime_type,size_bytes";
+const PHOTO_BUCKET = "expense-photos";
+const CACHE_KEY = "cj_cache_v3";
 /** Finished work older than this is not loaded onto the device. */
 const HISTORY_DAYS = 400;
 /** Supabase returns at most this many rows per request, so longer lists are read in pages. */
@@ -26,6 +37,26 @@ const DEFAULT_AREAS: { name: string; color: AreaColor }[] = [
   { name: "Personal", color: "violet" },
   { name: "Home", color: "amber" },
 ];
+
+const DEFAULT_CATEGORIES = ["Meals", "Mileage", "Parking and travel", "Printing and supplies", "Dues and events", "Other"];
+
+/** What the user enters for an expense line. The total is never part of it. */
+export interface ExpenseInput {
+  spent_on: string;
+  payee: string;
+  category_id: string | null;
+  area_id: string | null;
+  commitment_id: string | null;
+  paid_with: PaidWith;
+  /** An ordinary expense; null for mileage. */
+  amount_cents: number | null;
+  /** Mileage; both null for an ordinary expense. */
+  miles: number | null;
+  rate_per_mile: number | null;
+  /** Ignored for organization-card lines, which carry no status. */
+  status: ExpenseStatus;
+  note: string | null;
+}
 
 export interface Span {
   start: Date;
@@ -56,6 +87,9 @@ interface Snapshot {
   blocks: TimeBlock[];
   tags: Tag[];
   links: TagLink[];
+  categories: ExpenseCategory[];
+  expenses: ExpenseLine[];
+  photos: ExpensePhoto[];
   settings: Settings;
 }
 
@@ -86,6 +120,20 @@ interface LedgerContext extends Snapshot {
   addTag: (name: string, color?: AreaColor) => Promise<Tag | null>;
   updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color">>) => Promise<boolean>;
   deleteTag: (id: string) => Promise<boolean>;
+  /** Returns the saved line so photos can be attached to it, or null on failure. */
+  addExpense: (input: ExpenseInput) => Promise<ExpenseLine | null>;
+  updateExpense: (id: string, input: ExpenseInput) => Promise<boolean>;
+  deleteExpense: (id: string) => Promise<boolean>;
+  /** Moves several lines to one status at once (for example, after sending a claim). */
+  setExpenseStatus: (ids: string[], status: ExpenseStatus) => Promise<boolean>;
+  addCategory: (name: string) => Promise<boolean>;
+  updateCategory: (id: string, name: string) => Promise<boolean>;
+  deleteCategory: (id: string) => Promise<boolean>;
+  setMileageRate: (rate: number | null) => Promise<boolean>;
+  uploadPhoto: (expenseId: string, file: File) => Promise<boolean>;
+  deletePhoto: (photo: ExpensePhoto) => Promise<boolean>;
+  /** A link to view a stored photo, good for one hour; null if it can't be made. */
+  photoUrl: (storagePath: string) => Promise<string | null>;
 }
 
 const Ctx = createContext<LedgerContext | null>(null);
@@ -102,7 +150,10 @@ const EMPTY: Snapshot = {
   blocks: [],
   tags: [],
   links: [],
-  settings: { theme: "navy", hidden_area_ids: [] },
+  categories: [],
+  expenses: [],
+  photos: [],
+  settings: { theme: "navy", hidden_area_ids: [], mileage_rate: null },
 };
 
 function readCache(): Snapshot | null {
@@ -145,6 +196,38 @@ const blank = (s: string | null | undefined): string | null => {
   return t === "" ? null : t;
 };
 
+/** The stored fields for an expense line. Status dates follow the status. */
+function expenseRow(input: ExpenseInput, previous?: ExpenseLine) {
+  const today = localDateStr();
+  const status = input.paid_with === "org_card" ? null : input.status;
+  return {
+    spent_on: input.spent_on,
+    payee: input.payee.trim(),
+    category_id: input.category_id,
+    area_id: input.area_id,
+    commitment_id: input.commitment_id,
+    paid_with: input.paid_with,
+    amount_cents: input.amount_cents,
+    miles: input.miles,
+    rate_per_mile: input.rate_per_mile,
+    note: blank(input.note),
+    ...statusFields(status, previous, today),
+  };
+}
+
+interface StatusFields {
+  status: ExpenseStatus | null;
+  submitted_on: string | null;
+  reimbursed_on: string | null;
+}
+
+function statusFields(status: ExpenseStatus | null, previous: ExpenseLine | undefined, today: string): StatusFields {
+  if (status === null || status === "to_submit") return { status, submitted_on: null, reimbursed_on: null };
+  const submitted_on = previous?.submitted_on ?? today;
+  if (status === "submitted") return { status, submitted_on, reimbursed_on: null };
+  return { status, submitted_on, reimbursed_on: previous?.reimbursed_on ?? today };
+}
+
 function commitmentRow(input: CommitmentInput) {
   return {
     kind: input.kind,
@@ -168,7 +251,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
     try {
-      const [a, commitments, blocks, t, links, s] = await Promise.all([
+      const sinceDay = localDateStr(new Date(Date.now() - HISTORY_DAYS * 86_400_000));
+      const [a, commitments, blocks, t, links, s, cat, expenses, photos] = await Promise.all([
         supabase.from("areas").select(AREA_COLS).order("sort_order").order("name"),
         fetchAll<Commitment>(() =>
           supabase.from("commitments").select(COMMITMENT_COLS).or(`done.eq.false,updated_at.gte."${since}"`).order("id"),
@@ -176,9 +260,16 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         fetchAll<TimeBlock>(() => supabase.from("time_blocks").select(BLOCK_COLS).gte("starts_at", since).order("id")),
         supabase.from("tags").select(TAG_COLS).order("name"),
         fetchAll<TagLink>(() => supabase.from("commitment_tags").select(LINK_COLS).order("commitment_id").order("tag_id")),
-        supabase.from("settings").select("theme,hidden_area_ids").maybeSingle(),
+        supabase.from("settings").select(SETTINGS_COLS).maybeSingle(),
+        supabase.from("expense_categories").select(CATEGORY_COLS).order("sort_order").order("name"),
+        // Everything still owed, plus the past 13 months.
+        fetchAll<ExpenseLine>(() =>
+          supabase.from("expense_lines").select(EXPENSE_COLS).or(`status.in.(to_submit,submitted),spent_on.gte.${sinceDay}`).order("id"),
+        ),
+        fetchAll<ExpensePhoto>(() => supabase.from("expense_photos").select(PHOTO_COLS).order("id")),
       ]);
       let areas = unwrap(a) as Area[];
+      let categories = unwrap(cat) as ExpenseCategory[];
       const tags = unwrap(t) as Tag[];
       let settings = unwrap(s) as Settings | null;
 
@@ -190,13 +281,20 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           .select(AREA_COLS);
         areas = unwrap(seeded) as Area[];
       }
+      if (categories.length === 0) {
+        const seeded = await supabase
+          .from("expense_categories")
+          .insert(DEFAULT_CATEGORIES.map((name, i) => ({ name, sort_order: i })))
+          .select(CATEGORY_COLS);
+        categories = unwrap(seeded) as ExpenseCategory[];
+      }
       if (!settings) {
-        const created = await supabase.from("settings").insert({}).select("theme,hidden_area_ids").single();
+        const created = await supabase.from("settings").insert({}).select(SETTINGS_COLS).single();
         settings = unwrap(created) as Settings;
       }
       if (!isThemeName(settings.theme)) settings = { ...settings, theme: "navy" };
 
-      setData({ areas, commitments, blocks, tags, links, settings });
+      setData({ areas, commitments, blocks, tags, links, categories, expenses, photos, settings });
       setOffline(false);
     } catch (e) {
       const cached = readCache();
@@ -319,7 +417,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         await supabase
           .from("settings")
           .upsert({ ...data.settings, ...patch })
-          .select("theme,hidden_area_ids")
+          .select(SETTINGS_COLS)
           .single(),
       ) as Settings;
       setData((d) => ({ ...d, settings: row }));
@@ -393,6 +491,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             commitments: d.commitments.filter((c) => c.id !== id),
             blocks: d.blocks.filter((b) => b.commitment_id !== id),
             links: d.links.filter((l) => l.commitment_id !== id),
+            // Its expenses stay in the journal, no longer linked.
+            expenses: d.expenses.map((e) => (e.commitment_id === id ? { ...e, commitment_id: null } : e)),
           }));
         }),
 
@@ -476,6 +576,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             ...d,
             areas: d.areas.filter((a) => a.id !== id),
             commitments: d.commitments.map((c) => (c.area_id === id ? { ...c, area_id: null } : c)),
+            expenses: d.expenses.map((e) => (e.area_id === id ? { ...e, area_id: null } : e)),
           }));
         }),
 
@@ -531,6 +632,140 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           unwrap(await supabase.from("tags").delete().eq("id", id).select("id"));
           setData((d) => ({ ...d, tags: d.tags.filter((t) => t.id !== id), links: d.links.filter((l) => l.tag_id !== id) }));
         }),
+
+      addExpense: async (input) => {
+        try {
+          const row = unwrap(await supabase.from("expense_lines").insert(expenseRow(input)).select(EXPENSE_COLS).single()) as ExpenseLine;
+          setData((d) => ({ ...d, expenses: [...d.expenses, row] }));
+          return row;
+        } catch (e) {
+          setError(message(e));
+          return null;
+        }
+      },
+
+      updateExpense: (id, input) =>
+        run(async () => {
+          const previous = data.expenses.find((e) => e.id === id);
+          const row = unwrap(
+            await supabase.from("expense_lines").update(expenseRow(input, previous)).eq("id", id).select(EXPENSE_COLS).single(),
+          ) as ExpenseLine;
+          setData((d) => ({ ...d, expenses: d.expenses.map((e) => (e.id === id ? row : e)) }));
+        }),
+
+      deleteExpense: (id) =>
+        run(async () => {
+          // Remove the stored files first; the photo rows go with the line.
+          const paths = data.photos.filter((p) => p.expense_id === id).map((p) => p.storage_path);
+          if (paths.length > 0) {
+            const removed = await supabase.storage.from(PHOTO_BUCKET).remove(paths);
+            if (removed.error) throw new Error(removed.error.message);
+          }
+          unwrap(await supabase.from("expense_lines").delete().eq("id", id).select("id"));
+          setData((d) => ({
+            ...d,
+            expenses: d.expenses.filter((e) => e.id !== id),
+            photos: d.photos.filter((p) => p.expense_id !== id),
+          }));
+        }),
+
+      setExpenseStatus: (ids, status) =>
+        run(async () => {
+          const today = localDateStr();
+          const updated: ExpenseLine[] = [];
+          for (const id of ids) {
+            const previous = data.expenses.find((e) => e.id === id);
+            if (!previous || previous.paid_with === "org_card") continue;
+            updated.push(
+              unwrap(
+                await supabase.from("expense_lines").update(statusFields(status, previous, today)).eq("id", id).select(EXPENSE_COLS).single(),
+              ) as ExpenseLine,
+            );
+          }
+          const byId = new Map(updated.map((e) => [e.id, e]));
+          setData((d) => ({ ...d, expenses: d.expenses.map((e) => byId.get(e.id) ?? e) }));
+        }),
+
+      addCategory: (name) =>
+        run(async () => {
+          const row = unwrap(
+            await supabase
+              .from("expense_categories")
+              .insert({ name: name.trim(), sort_order: data.categories.length })
+              .select(CATEGORY_COLS)
+              .single(),
+          ) as ExpenseCategory;
+          setData((d) => ({ ...d, categories: [...d.categories, row] }));
+        }),
+
+      updateCategory: (id, name) =>
+        run(async () => {
+          const row = unwrap(
+            await supabase.from("expense_categories").update({ name: name.trim() }).eq("id", id).select(CATEGORY_COLS).single(),
+          ) as ExpenseCategory;
+          setData((d) => ({ ...d, categories: d.categories.map((c) => (c.id === id ? row : c)) }));
+        }),
+
+      deleteCategory: (id) =>
+        run(async () => {
+          unwrap(await supabase.from("expense_categories").delete().eq("id", id).select("id"));
+          setData((d) => ({
+            ...d,
+            categories: d.categories.filter((c) => c.id !== id),
+            expenses: d.expenses.map((e) => (e.category_id === id ? { ...e, category_id: null } : e)),
+          }));
+        }),
+
+      setMileageRate: (rate) => {
+        setData((d) => ({ ...d, settings: { ...d.settings, mileage_rate: rate } }));
+        return run(() => saveSettings({ mileage_rate: rate }));
+      },
+
+      uploadPhoto: (expenseId, file) =>
+        run(async () => {
+          const problem = photoProblem(file);
+          if (problem) throw new Error(problem);
+          const prepared = await preparePhoto(file);
+          if (prepared.blob.size > MAX_PHOTO_BYTES) throw new Error("That file is over 5 MB. Try a smaller photo.");
+          const userId = (await supabase.auth.getSession()).data.session?.user.id;
+          if (!userId) throw new Error("Please sign in again.");
+          const path = `${userId}/${expenseId}/${crypto.randomUUID()}.${prepared.extension}`;
+          const stored = await supabase.storage.from(PHOTO_BUCKET).upload(path, prepared.blob, { contentType: prepared.mimeType });
+          if (stored.error) throw new Error(stored.error.message);
+          try {
+            const row = unwrap(
+              await supabase
+                .from("expense_photos")
+                .insert({
+                  expense_id: expenseId,
+                  storage_path: path,
+                  file_name: file.name || `photo.${prepared.extension}`,
+                  mime_type: prepared.mimeType,
+                  size_bytes: prepared.blob.size,
+                })
+                .select(PHOTO_COLS)
+                .single(),
+            ) as ExpensePhoto;
+            setData((d) => ({ ...d, photos: [...d.photos, row] }));
+          } catch (e) {
+            // Never leave a file behind with no record pointing at it.
+            await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+            throw e;
+          }
+        }),
+
+      deletePhoto: (photo) =>
+        run(async () => {
+          const removed = await supabase.storage.from(PHOTO_BUCKET).remove([photo.storage_path]);
+          if (removed.error) throw new Error(removed.error.message);
+          unwrap(await supabase.from("expense_photos").delete().eq("id", photo.id).select("id"));
+          setData((d) => ({ ...d, photos: d.photos.filter((p) => p.id !== photo.id) }));
+        }),
+
+      photoUrl: async (storagePath) => {
+        const signed = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(storagePath, 3600);
+        return signed.error ? null : signed.data.signedUrl;
+      },
     };
   }, [data, loading, offline, error, reload]);
 

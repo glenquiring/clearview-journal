@@ -1,4 +1,4 @@
-# ClearView Journal — Phases 1 and 2
+# ClearView Journal — Phases 1 to 3
 
 Calendar and time on one ledger. Phase 1 delivers: sign-in, the Today screen, quick add,
 one entry sheet for tasks / appointments / milestones / time logs, the timer, areas,
@@ -94,6 +94,36 @@ npm run build
 - [ ] After any of the three, the entry shows "Sent" with the date
 - [ ] Settings (gear on Today): rename, recolor and delete a tag
 
+## Phase 3: the expense journal (added December 2026)
+
+| Path | Change | Purpose |
+|---|---|---|
+| `supabase/migrations/003_expenses.sql` | NEW | `expense_lines`, `expense_categories`, `expense_photos`; mileage rate in `settings`; private `expense-photos` storage |
+| `src/lib/expenses.ts`, `expenses.test.ts` | NEW | Money in whole cents, mileage, totals, CSV export; tests |
+| `src/lib/photo.ts` | NEW | Checks and shrinks photos before upload |
+| `src/components/ExpenseSheet.tsx` | NEW | Create or edit an expense or mileage line, with photos |
+| `src/views/ExpensesView.tsx` | NEW | The Expenses screen |
+| `src/lib/store.tsx`, `types.ts` | REPLACEMENT | Expense records and actions |
+| `src/App.tsx`, `src/components/EntrySheet.tsx`, `src/views/SettingsView.tsx`, `src/styles.css` | REPLACEMENT | Navigation, expenses on an entry, mileage rate and categories |
+
+**Rules the database enforces:** a line holds an amount, or miles with a rate, never both; the line's total is worked out by the database and cannot be typed in; organization-card lines carry no reimbursement status; photo files sit in a private folder only their owner can reach.
+
+**Wording:** the image attached to an expense is a "photo of the paper receipt". The bare word "receipt" is kept free for a later phase.
+
+**Deployment sequence for Phase 3:** run `003_expenses.sql` in Supabase first, then deploy the code. The migration only adds, so the Phase 2 app keeps working in between.
+
+**Phase 3 test checklist**
+
+- [ ] Expenses: add an expense with an amount, category and linked entry
+- [ ] Add a photo from the phone camera; it shows as a small preview that opens full size
+- [ ] Add mileage: miles and rate show the total before saving; the first rate entered appears in Settings
+- [ ] Change the rate in Settings; an older mileage line keeps its own rate and total
+- [ ] An organization-card line shows no reimbursement choice and is not counted in "To submit"
+- [ ] Filter To submit → Export as CSV → open the file in Excel
+- [ ] "Mark these as submitted" moves the total from To submit to Awaiting payment
+- [ ] Open a linked appointment from Today; its Expenses section shows the lines and their total
+- [ ] Settings: rename, add and delete an expense category
+
 ## Not yet built
 
-Expenses (Phase 3); reports and backup (Phase 4); Claude capture (Phase 5); repeating entries and Outlook import (Phase 6).
+Promises (Phase 4); reports and backup (Phase 5); Claude capture (Phase 6); repeating entries and Outlook import (Phase 7).

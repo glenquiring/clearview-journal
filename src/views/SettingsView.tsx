@@ -1,11 +1,12 @@
-// Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 2: tags, back button)
+// Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 3: mileage rate and expense categories)
 import { ChevronLeft, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useLedger } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import { AREA_COLORS, areaVar, THEME_NAMES, THEMES } from "../lib/themes";
+import { fmtRate, parsePositive } from "../lib/expenses";
 import { tagUsage } from "../lib/ledger";
-import { Area, AreaColor, Tag } from "../lib/types";
+import { Area, AreaColor, ExpenseCategory, Tag } from "../lib/types";
 
 const COLOR_LABELS: Record<AreaColor, string> = {
   primary: "Main",
@@ -20,6 +21,27 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
   const ledger = useLedger();
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState<AreaColor>("rose");
+
+  const [rate, setRate] = useState(ledger.settings.mileage_rate === null ? "" : String(ledger.settings.mileage_rate));
+  const [rateNote, setRateNote] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState("");
+
+  const saveRate = async () => {
+    if (rate.trim() === "") {
+      if (ledger.settings.mileage_rate !== null && (await ledger.setMileageRate(null))) setRateNote("Rate cleared.");
+      return;
+    }
+    const value = parsePositive(rate, 4);
+    if (value === null) return setRateNote("Enter dollars per mile, like 0.70.");
+    if (value === ledger.settings.mileage_rate) return;
+    if (await ledger.setMileageRate(value)) setRateNote(`Saved. New mileage lines start at $${fmtRate(value)} a mile; saved lines keep their own rate.`);
+  };
+
+  const addCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newCategory.trim()) return;
+    if (await ledger.addCategory(newCategory)) setNewCategory("");
+  };
 
   const addArea = async (e: FormEvent) => {
     e.preventDefault();
@@ -107,6 +129,32 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
         )}
       </section>
 
+      <section aria-labelledby="expenses-h">
+        <h2 id="expenses-h">Expenses</h2>
+        <label className="field narrow">
+          <span>Mileage rate ($ per mile)</span>
+          <input type="text" inputMode="decimal" placeholder="0.70" value={rate} onChange={(e) => setRate(e.target.value)} onBlur={() => void saveRate()} />
+        </label>
+        <p className="muted small note" role="status">
+          {rateNote ?? "You set this. Check the current rate with your finance office."}
+        </p>
+        <h3>Categories</h3>
+        <ul className="list">
+          {ledger.categories.map((c) => (
+            <CategoryRow key={c.id} category={c} />
+          ))}
+        </ul>
+        <form className="area-add" onSubmit={addCategory}>
+          <label className="field grow">
+            <span>New category</span>
+            <input type="text" value={newCategory} maxLength={60} onChange={(e) => setNewCategory(e.target.value)} />
+          </label>
+          <button className="btn primary" type="submit" disabled={!newCategory.trim()}>
+            Add
+          </button>
+        </form>
+      </section>
+
       <section aria-labelledby="account-h">
         <h2 id="account-h">Account</h2>
         <div className="card pad account">
@@ -115,7 +163,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
             Sign out
           </button>
         </div>
-        <p className="muted small">ClearView Journal · Phase 2</p>
+        <p className="muted small">ClearView Journal · Phase 3</p>
       </section>
     </div>
   );
@@ -197,6 +245,35 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
         </button>
       ) : (
         <button className="icon-btn" aria-label={`Delete tag ${tag.name}`} onClick={() => setConfirm(true)}>
+          <Trash2 size={18} aria-hidden="true" />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function CategoryRow({ category }: { category: ExpenseCategory }) {
+  const ledger = useLedger();
+  const [name, setName] = useState(category.name);
+  const [confirm, setConfirm] = useState(false);
+  const uses = ledger.expenses.filter((e) => e.category_id === category.id).length;
+
+  const rename = () => {
+    const next = name.trim();
+    if (!next) return setName(category.name);
+    if (next !== category.name) void ledger.updateCategory(category.id, next).then((ok) => !ok && setName(category.name));
+  };
+
+  return (
+    <li className="row area-row padded">
+      <input className="grow" type="text" aria-label={`Name of category ${category.name}`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={rename} />
+      <span className="row-meta count">{uses}</span>
+      {confirm ? (
+        <button className="btn danger small" onClick={() => void ledger.deleteCategory(category.id)}>
+          Confirm
+        </button>
+      ) : (
+        <button className="icon-btn" aria-label={`Delete category ${category.name}`} onClick={() => setConfirm(true)}>
           <Trash2 size={18} aria-hidden="true" />
         </button>
       )}

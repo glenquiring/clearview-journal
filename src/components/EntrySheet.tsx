@@ -1,13 +1,15 @@
-// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 2: tags and Outlook hand-off)
+// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 3: linked expenses)
 // One sheet for creating and editing every kind of commitment.
 
 import { CalendarPlus, Copy, Download, Play, Square, Trash2, X } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
+import { fmtMoney, sumCents } from "../lib/expenses";
 import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { CommitmentInput, useLedger } from "../lib/store";
 import { CommitmentKind, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, PriorityFlag } from "../lib/types";
+import { ExpenseTarget } from "./ExpenseSheet";
 import TagPicker from "./TagPicker";
 
 export type SheetTarget = { mode: "new"; title?: string; day?: string; kind?: CommitmentKind } | { mode: "edit"; id: string };
@@ -24,11 +26,19 @@ function defaultTimes(): { start: string; end: string } {
   return { start, end: `${pad(endHour)}:${endHour === d.getHours() ? "59" : pad(d.getMinutes())}` };
 }
 
-export default function EntrySheet({ target, onClose }: { target: SheetTarget; onClose: () => void }) {
+interface Props {
+  target: SheetTarget;
+  onClose: () => void;
+  /** Leaves this sheet and opens the expense sheet. */
+  onExpense: (target: ExpenseTarget) => void;
+}
+
+export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const ledger = useLedger();
   const existing = target.mode === "edit" ? ledger.commitments.find((c) => c.id === target.id) : undefined;
   const planned = existing ? blocksOf(ledger.blocks, existing.id, "planned")[0] : undefined;
   const actual = existing ? blocksOf(ledger.blocks, existing.id, "actual") : [];
+  const spent = existing ? ledger.expenses.filter((e) => e.commitment_id === existing.id) : [];
   const times = defaultTimes();
   const startDay = target.mode === "new" && target.day ? target.day : localDateStr();
 
@@ -303,6 +313,39 @@ export default function EntrySheet({ target, onClose }: { target: SheetTarget; o
               <button type="button" className="btn small" onClick={() => void addTime()}>
                 Add this time
               </button>
+            </section>
+          )}
+
+          {existing && existing.kind !== "milestone" && (
+            <section className="time-box" aria-label="Expenses">
+              <div className="time-head">
+                <span>Expenses</span>
+                <strong>{fmtMoney(sumCents(spent))}</strong>
+              </div>
+              {spent.map((e) => (
+                <button key={e.id} type="button" className="time-row link-row" onClick={() => onExpense({ mode: "edit", id: e.id })}>
+                  <span>
+                    {fmtShortDate(e.spent_on)} · {e.payee}
+                  </span>
+                  <span className="time-len">{fmtMoney(e.total_cents)}</span>
+                </button>
+              ))}
+              <div className="sheet-actions gap-top">
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => onExpense({ mode: "new", commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : undefined })}
+                >
+                  Add expense
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => onExpense({ mode: "new", mileage: true, commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : undefined })}
+                >
+                  Add mileage
+                </button>
+              </div>
             </section>
           )}
 

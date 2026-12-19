@@ -1,12 +1,14 @@
-// Path: src/App.tsx   Change type: REPLACEMENT (Phase 2: Week, Year, Tasks and Search screens)
+// Path: src/App.tsx   Change type: REPLACEMENT (Phase 3: Expenses screen and expense sheet)
 import { Session } from "@supabase/supabase-js";
-import { CalendarDays, CalendarRange, CheckSquare, Flag, Search, X } from "lucide-react";
+import { CalendarDays, CalendarRange, CheckSquare, Flag, Search, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
+import ExpenseSheet, { ExpenseTarget } from "./components/ExpenseSheet";
 import { localDateStr } from "./lib/dates";
 import { LedgerProvider, useLedger } from "./lib/store";
 import { isConfigured, supabase } from "./lib/supabase";
 import LoginView from "./views/LoginView";
+import ExpensesView from "./views/ExpensesView";
 import SearchView from "./views/SearchView";
 import SettingsView from "./views/SettingsView";
 import TasksView from "./views/TasksView";
@@ -14,12 +16,13 @@ import TodayView from "./views/TodayView";
 import WeekView from "./views/WeekView";
 import YearView from "./views/YearView";
 
-type View = "today" | "week" | "year" | "tasks" | "search" | "settings";
+type View = "today" | "week" | "year" | "tasks" | "expenses" | "search" | "settings";
 const NAV = [
   { view: "today", label: "Today", Icon: CalendarDays },
   { view: "week", label: "Week", Icon: CalendarRange },
   { view: "year", label: "Year", Icon: Flag },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
+  { view: "expenses", label: "Expenses", Icon: Wallet },
   { view: "search", label: "Search", Icon: Search },
 ] as const;
 
@@ -60,6 +63,7 @@ function Shell({ email }: { email: string }) {
   // The day in focus, shared by Today and Week.
   const [day, setDay] = useState(() => localDateStr());
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const [expenseSheet, setExpenseSheet] = useState<ExpenseTarget | null>(null);
 
   if (ledger.loading) return <main className="center-page muted">Loading your journal…</main>;
 
@@ -97,6 +101,7 @@ function Shell({ email }: { email: string }) {
         )}
         {view === "year" && <YearView onOpen={setSheet} />}
         {view === "tasks" && <TasksView onOpen={setSheet} />}
+        {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
         {view === "search" && <SearchView onOpen={setSheet} />}
         {view === "settings" && <SettingsView email={email} onBack={() => setView("today")} />}
       </div>
@@ -118,7 +123,17 @@ function Shell({ email }: { email: string }) {
         ))}
       </nav>
 
-      {sheet && <EntrySheet target={sheet} onClose={() => setSheet(null)} />}
+      {sheet && (
+        <EntrySheet
+          target={sheet}
+          onClose={() => setSheet(null)}
+          onExpense={(target) => {
+            setSheet(null);
+            setExpenseSheet(target);
+          }}
+        />
+      )}
+      {expenseSheet && <ExpenseSheet target={expenseSheet} onClose={() => setExpenseSheet(null)} />}
     </div>
   );
 }
