@@ -174,22 +174,25 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     tip: "Put the fixed dates of the year in first: board meetings, appeals, events and report deadlines. Everything else is planned around them.",
   },
   import: {
-    title: "Outlook import",
-    intro: "Bring appointments from Outlook into the journal using a calendar file.",
+    title: "Outlook",
+    intro: "Move appointments between the journal and Outlook using calendar files. Nothing connects to your work account.",
     sections: [
-      { heading: "Steps", items: [
-        "In Outlook, save or export the calendar (or a single event) as an .ics file.",
-        "Here, choose that file. The events are listed with those from the last 30 days onward ticked.",
-        "Choose the area they belong to, then press Import.",
+      { heading: "Send to Outlook", items: [
+        "Choose the dates, the area, and what to send: appointments, milestones, and tasks with a due date.",
+        "Untick any entry you want to leave out, then press “Download calendar file”.",
+        "Open the file in Outlook. On the web or new Outlook: Calendar, “Add calendar”, “Upload from file”. In classic Outlook: File, “Open & Export”, “Import/Export”.",
+        "The entries are then marked as sent. “Only what hasn't been sent yet” keeps them out of the next file, so Outlook doesn't get duplicates.",
       ] },
-      { heading: "What to expect", items: [
+      { heading: "Bring in from Outlook", items: [
+        "In Outlook, save or export the calendar (or a single event) as an .ics file.",
+        "Choose that file here. Events from the last 30 days onward are ticked. Choose their area and press Import.",
         "Events with a time become appointments. All-day events become milestones.",
         "Importing the same file again adds nothing; events already brought in are greyed out.",
-        "A repeating Outlook event brings in its first occurrence only.",
-        "Times are read as the clock time on this device.",
+        "A repeating Outlook event brings in its first occurrence only. Times are read as the clock time on this device.",
       ] },
+      { heading: "One entry at a time", items: ["Open any saved appointment or milestone and use “Send to Outlook” in its panel."] },
     ],
-    tip: "To go the other way, open any saved appointment and use “Send to Outlook”.",
+    tip: "Changing an entry in the journal after sending it does not change it in Outlook. Edit it in Outlook too, or untick “Only what hasn't been sent” and send it again.",
   },
   settings: {
     title: "Settings",
@@ -217,7 +220,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
   more: {
     title: "More",
     intro: "The screens that do not fit in the phone's bottom bar.",
-    sections: [{ heading: "What is here", items: ["Year plan, Speak it in, Outlook import and Settings. On a wide screen these are all in the left sidebar."] }],
+    sections: [{ heading: "What is here", items: ["Year plan, Speak it in, Outlook and Settings. On a wide screen these are all in the left sidebar."] }],
   },
   entry: {
     title: "The entry panel",
@@ -287,7 +290,8 @@ export const HELP: Record<HelpKey, HelpTopic> = {
 /** Jobs that cross screens, each answered in a sentence or two. */
 export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I send an appointment to Outlook?", answer: "Open the saved appointment and scroll to “Send to Outlook”. Choose Outlook on the web, Calendar file, or Copy as text.", topic: "entry" },
-  { question: "How do I bring my Outlook calendar in?", answer: "Save the calendar from Outlook as an .ics file, then choose it under Outlook import.", topic: "import" },
+  { question: "How do I send many entries to Outlook at once?", answer: "Open Outlook in the navigation, choose “Send to Outlook”, pick the dates, and download one calendar file to open in Outlook.", topic: "import" },
+  { question: "How do I bring my Outlook calendar in?", answer: "Save the calendar from Outlook as an .ics file, then choose it under Outlook, “Bring in from Outlook”.", topic: "import" },
   { question: "How do I set the mileage rate?", answer: "Settings, Expenses, “Mileage rate”. New mileage lines use it; old lines keep the rate they were entered with.", topic: "settings" },
   { question: "How do I get reimbursed?", answer: "In Expenses, filter to “To submit”, press “Export as CSV”, and send the file with your request. Then mark the lines Submitted.", topic: "expenses" },
   { question: "How do I record time I already spent?", answer: "Add a Time log from the plus button on Today, or open any entry and add time by hand.", topic: "entry" },

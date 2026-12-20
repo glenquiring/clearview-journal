@@ -46,7 +46,7 @@ const PLACES: { view: GoView; label: string; words: string[] }[] = [
   { view: "search", label: "Search", words: ["search", "find"] },
   { view: "capture", label: "Speak it in", words: ["speak it in", "speak", "dictate", "claude", "capture", "visit notes"] },
   { view: "year", label: "Year plan", words: ["year plan", "year", "plan", "milestones", "fiscal year"] },
-  { view: "import", label: "Outlook import", words: ["outlook import", "import", "ics", "outlook calendar"] },
+  { view: "import", label: "Outlook", words: ["outlook", "outlook import", "outlook export", "import", "export to outlook", "send to outlook", "ics", "outlook calendar"] },
   { view: "settings", label: "Settings", words: ["settings", "preferences", "areas", "tags", "mileage rate", "sign out"] },
 ];
 
@@ -138,6 +138,12 @@ export function matchCommands(input: string, ctx: CommandContext): Command[] {
   if (/\bback\s?up\b/.test(q)) add({ id: "backup", label: "Download a backup", hint: "Saves your whole journal as one file", action: { type: "backup" } });
   if (/^(?:print|pdf)\b|\b(?:print|pdf)\s+(?:the\s+|a\s+|my\s+)?report\b|\bsave as pdf\b/.test(q)) add({ id: "print", label: "Print the report", hint: "Opens Reports, then the print window", action: { type: "print_report" } });
 
+  // A question is answered from the help before any screen is offered.
+  const isQuestion = /^(?:how|why|what|where|when|can|does|do|is)\b/.test(q);
+  const helpHits = () =>
+    searchHelp(raw, 4).forEach((hit, i) => add({ id: `help-${i}`, label: `Help: ${hit.heading}`, hint: hit.text, action: { type: "help", topic: hit.topic, note: hit.text } }));
+  if (isQuestion) helpHits();
+
   // Go somewhere
   const where = strip(q, /^(?:go to|open|show|take me to|view)\s+(?:the\s+|my\s+)?/);
   const hasWord = (w: string) => new RegExp(`(?:^|\\s)${w}(?:\\s|$)`).test(where);
@@ -145,7 +151,7 @@ export function matchCommands(input: string, ctx: CommandContext): Command[] {
 
   // Help
   if (/\b(?:help|command|commands|shortcut|shortcuts|ctrl)\b/.test(q)) add({ id: "help-commands", label: "Help: the command bar", hint: "What you can type here", action: { type: "help", topic: "commands" } });
-  searchHelp(raw, 4).forEach((hit, i) => add({ id: `help-${i}`, label: `Help: ${hit.heading}`, hint: hit.text, action: { type: "help", topic: hit.topic, note: hit.text } }));
+  if (!isQuestion) helpHits();
 
   // Always last: hand the words to Claude.
   const shown = out.slice(0, 8);

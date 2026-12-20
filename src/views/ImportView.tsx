@@ -1,10 +1,11 @@
-// Path: src/views/ImportView.tsx   Change type: NEW
+// Path: src/views/ImportView.tsx   Change type: REPLACEMENT (the Outlook screen: send out and bring in)
 // Bring in a calendar file exported from Outlook. Nothing is saved until Import is pressed.
 
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { addDays, fmtClock, fmtShortDate, localDateStr } from "../lib/dates";
 import { ImportedEvent, parseIcs } from "../lib/icsImport";
+import OutlookExport from "../components/OutlookExport";
 import { useLedger } from "../lib/store";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -19,6 +20,7 @@ export default function ImportView({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"export" | "import">("export");
 
   const already = new Set(ledger.commitments.map((c) => c.external_uid).filter(Boolean));
 
@@ -61,13 +63,27 @@ export default function ImportView({ onBack }: { onBack: () => void }) {
     <div className="today">
       <header className="day-head">
         <div>
-          <div className="eyebrow">Import</div>
-          <h1>From Outlook</h1>
+          <div className="eyebrow">Calendar files, both ways</div>
+          <h1>Outlook</h1>
         </div>
         <button className="btn small" onClick={onBack}>
           <ChevronLeft size={18} aria-hidden="true" /> Back
         </button>
       </header>
+
+      <div className="segmented two block" role="group" aria-label="Direction">
+        <button className={mode === "export" ? "seg on" : "seg"} aria-pressed={mode === "export"} onClick={() => setMode("export")}>
+          Send to Outlook
+        </button>
+        <button className={mode === "import" ? "seg on" : "seg"} aria-pressed={mode === "import"} onClick={() => setMode("import")}>
+          Bring in from Outlook
+        </button>
+      </div>
+
+      {mode === "export" ? (
+        <OutlookExport />
+      ) : (
+        <>
 
       <p className="muted">
         In Outlook, save your calendar as an .ics file for the dates you want, then choose it here. Timed events become appointments and all-day events
@@ -142,6 +158,8 @@ export default function ImportView({ onBack }: { onBack: () => void }) {
           <button className="btn primary" disabled={busy || chosen.size === 0} onClick={() => void run()}>
             {busy ? "Importing…" : `Import ${chosen.size}`}
           </button>
+        </>
+      )}
         </>
       )}
     </div>

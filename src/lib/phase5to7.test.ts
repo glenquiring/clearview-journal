@@ -174,3 +174,26 @@ describe("calendar file import", () => {
     expect(events[1].repeats).toBe(true);
   });
 });
+
+import { toIcsMany, toOutlookEvent } from "./outlook";
+
+describe("sending many entries to Outlook", () => {
+  it("writes one calendar with every event, readable back with the same times", () => {
+    const base = { area_id: null, person: null, location: null, notes: null, priority_flag: null, delegated_to: null, done: false, done_at: null, sent_to_outlook_at: null, created_at: "", updated_at: "" };
+    const visit = { ...base, id: "v1", kind: "appointment" as const, title: "Visit; with, punctuation", due_date: null, location: "Santa Maria" };
+    const gala = { ...base, id: "m1", kind: "milestone" as const, title: "Gala", due_date: "2026-12-31" };
+    const start = new Date(2026, 11, 22, 14, 0);
+    const end = new Date(2026, 11, 22, 15, 30);
+    const events = [toOutlookEvent(visit, { id: "b", commitment_id: "v1", kind: "planned", starts_at: start.toISOString(), ends_at: end.toISOString() }), toOutlookEvent(gala, undefined)].filter((e) => e !== null);
+    const text = toIcsMany(events);
+    expect(text.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(text).toContain("UID:v1@clearview-journal");
+    const back = parseIcs(text);
+    expect(back.map((e) => [e.title, e.allDay, e.day])).toEqual([["Visit; with, punctuation", false, "2026-12-22"], ["Gala", true, "2026-12-31"]]);
+    expect(back[0].start?.getTime()).toBe(start.getTime());
+    expect(back[0].end?.getTime()).toBe(end.getTime());
+    expect(back[0].location).toBe("Santa Maria");
+    expect(toIcsMany([])).toContain("END:VCALENDAR");
+  });
+});

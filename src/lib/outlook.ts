@@ -66,12 +66,20 @@ function fold(line: string): string {
 
 /** A one-event .ics file. */
 export function toIcs(e: OutlookEvent, stamp: Date = new Date()): string {
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//ClearView Journal//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+  return toIcsMany([e], stamp);
+}
+
+/**
+ * One .ics file holding many events. Each keeps a fixed UID, so a calendar
+ * that honors UIDs updates an event it already has instead of adding a copy.
+ */
+export function toIcsMany(events: OutlookEvent[], stamp: Date = new Date()): string {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ClearView Journal//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...events.flatMap((e) => eventLines(e, stamp)), "END:VCALENDAR"];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+function eventLines(e: OutlookEvent, stamp: Date): string[] {
+  return [
     "BEGIN:VEVENT",
     `UID:${e.id}@clearview-journal`,
     `DTSTAMP:${icsUtc(stamp)}`,
@@ -81,9 +89,17 @@ export function toIcs(e: OutlookEvent, stamp: Date = new Date()): string {
     e.location ? `LOCATION:${icsText(e.location)}` : "",
     e.body ? `DESCRIPTION:${icsText(e.body)}` : "",
     "END:VEVENT",
-    "END:VCALENDAR",
   ].filter(Boolean);
-  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Saves text as a calendar file through the browser's download. */
+export function downloadIcs(text: string, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** A link that opens a new, prefilled event in Outlook on the web. The person still presses Save there. */

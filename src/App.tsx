@@ -45,7 +45,7 @@ const SIDE_MAIN: NavItem[] = [
 ];
 const SIDE_REST: NavItem[] = [
   { view: "year", label: "Year plan", Icon: Flag },
-  { view: "import", label: "Outlook import", Icon: FileInput },
+  { view: "import", label: "Outlook", Icon: FileInput },
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 // Phones: the bottom bar. Speak it in is the microphone on Today; the rest are under More.

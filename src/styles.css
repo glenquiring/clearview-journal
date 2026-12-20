@@ -447,3 +447,7 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 .dd-name { min-width: 0; }
 .dd-note { padding: 8px; }
 .dd-done { justify-self: end; }
+
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.check-row input { width: 20px; height: 20px; flex-shrink: 0; }
+.check-group { display: flex; flex-wrap: wrap; column-gap: 20px; }

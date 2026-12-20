@@ -122,6 +122,8 @@ interface LedgerContext extends Snapshot {
   setTheme: (theme: ThemeName) => Promise<boolean>;
   toggleAreaHidden: (areaId: string) => Promise<boolean>;
   markSentToOutlook: (id: string) => Promise<boolean>;
+  /** Marks many entries as sent, after a calendar file holding them was downloaded. */
+  markManySentToOutlook: (ids: string[]) => Promise<boolean>;
   /** Creates a tag, or returns the existing one with that name. */
   addTag: (name: string, color?: AreaColor, kind?: TagKind) => Promise<Tag | null>;
   updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color">>) => Promise<boolean>;
@@ -714,6 +716,15 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         setData((d) => ({ ...d, settings: { ...d.settings, hidden_area_ids: next } }));
         return run(() => saveSettings({ hidden_area_ids: next }));
       },
+
+      markManySentToOutlook: (ids) =>
+        run(async () => {
+          const now = new Date().toISOString();
+          for (let i = 0; i < ids.length; i += 200) {
+            const rows = unwrap(await supabase.from("commitments").update({ sent_to_outlook_at: now }).in("id", ids.slice(i, i + 200)).select(COMMITMENT_COLS)) as Commitment[];
+            rows.forEach(putCommitment);
+          }
+        }),
 
       markSentToOutlook: (id) =>
         run(async () => {
