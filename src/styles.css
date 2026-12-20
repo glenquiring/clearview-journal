@@ -421,3 +421,29 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 
 /* Categories (Settings) */
 #categories-h { background: var(--accent); color: var(--on-accent); }
+
+/* ---------- Dropdown tick lists (categories, tags) ---------- */
+.field-row .field.dd { flex: 1 1 200px; }
+.dd { position: relative; }
+.dd-btn {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; text-align: left;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; font-size: 16px;
+}
+.dd-btn[aria-expanded="true"] { border-color: var(--accent); }
+.dd-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-summary.empty { color: var(--sub); }
+.dd-count { flex-shrink: 0; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; text-align: center; }
+.dd-chevron { flex-shrink: 0; color: var(--sub); transition: transform 0.15s; }
+.dd-chevron.up { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .dd-chevron { transition: none; } }
+.dd-panel { margin-top: 6px; padding: 8px; display: grid; gap: 6px; background: var(--card); border: 1px solid var(--accent); border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); }
+.dd-list { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; }
+.dd-row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 8px; text-align: left; background: none; border: 0; border-radius: 8px; color: var(--ink); font-size: 15px; }
+.dd-row:hover, .dd-row:focus-visible { background: var(--bg); }
+.dd-row.on { font-weight: 600; }
+.dd-row.create { color: var(--ink); font-weight: 600; }
+.dd-box { flex-shrink: 0; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--sub); border-radius: 5px; }
+.dd-row.on .dd-box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dd-name { min-width: 0; }
+.dd-note { padding: 8px; }
+.dd-done { justify-self: end; }

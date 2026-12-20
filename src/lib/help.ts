@@ -231,7 +231,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       ] },
       { heading: "Details", items: [
         "Every entry belongs to one area and can carry several categories, several tags, and notes.",
-        "Categories say what the time serves; tags say what kind of activity it was. Type in either box to find one or create a new one.",
+        "Categories say what the time serves; tags say what kind of activity it was. Each is a dropdown: open it, tick as many as apply, and press Done. Type in its find box to narrow the list or to create a new one.",
         "Repeats: a new entry can repeat daily, on weekdays, weekly, every 2 weeks, monthly, every 3 months or yearly, with an optional end date.",
         "Each repeat is an ordinary entry. Changing one changes only that one. “Stop repeating” removes the untouched future ones.",
       ] },

@@ -327,8 +327,10 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
             </section>
           )}
 
-          <TagPicker kind="category" value={tagIds} onChange={setTagIds} />
-          <TagPicker value={tagIds} onChange={setTagIds} />
+          <div className="field-row">
+            <TagPicker kind="category" value={tagIds} onChange={setTagIds} />
+            <TagPicker value={tagIds} onChange={setTagIds} />
+          </div>
 
           <label className="field">
             <span>Notes</span>
