@@ -1,6 +1,6 @@
-// Path: src/App.tsx   Change type: REPLACEMENT (help panel, floating help button, command bar on Ctrl + K)
+// Path: src/App.tsx   Change type: REPLACEMENT (Journal and Reference screens)
 import { Session } from "@supabase/supabase-js";
-import { BarChart3, CalendarDays, CircleHelp, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, NotebookPen, CircleHelp, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import CommandBar from "./components/CommandBar";
 import HelpPanel from "./components/HelpPanel";
@@ -18,7 +18,9 @@ import LoginView from "./views/LoginView";
 import CaptureView from "./views/CaptureView";
 import ExpensesView from "./views/ExpensesView";
 import ImportView from "./views/ImportView";
+import JournalView from "./views/JournalView";
 import MoreView from "./views/MoreView";
+import ReferenceView from "./views/ReferenceView";
 import ReportsView from "./views/ReportsView";
 import SearchView from "./views/SearchView";
 import SettingsView from "./views/SettingsView";
@@ -27,7 +29,7 @@ import TodayView from "./views/TodayView";
 import WeekView from "./views/WeekView";
 import YearView from "./views/YearView";
 
-type View = "today" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
+type View = "today" | "journal" | "reference" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
 interface NavItem {
   view: View;
   label: string;
@@ -36,6 +38,7 @@ interface NavItem {
 // Wide screens: every screen is listed in the left sidebar, in two groups.
 const SIDE_MAIN: NavItem[] = [
   { view: "today", label: "Today", Icon: CalendarDays },
+  { view: "journal", label: "Journal", Icon: NotebookPen },
   { view: "week", label: "Week", Icon: CalendarRange },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
   { view: "expenses", label: "Expenses", Icon: Wallet },
@@ -46,9 +49,11 @@ const SIDE_MAIN: NavItem[] = [
 const SIDE_REST: NavItem[] = [
   { view: "year", label: "Year plan", Icon: Flag },
   { view: "import", label: "Outlook", Icon: FileInput },
+  { view: "reference", label: "Reference", Icon: BookOpen },
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
-// Phones: the bottom bar. Speak it in is the microphone on Today; the rest are under More.
+// Phones: the bottom bar holds six screens and More. Search, Speak it in and the rest are under More;
+// Speak it in is also the microphone on Today.
 const NAV: NavItem[] = [...SIDE_MAIN.slice(0, 6), { view: "more", label: "More", Icon: Menu }];
 const isWide = () => window.matchMedia("(min-width: 900px)").matches;
 
@@ -235,6 +240,8 @@ function Shell({ email }: { email: string }) {
         {view === "year" && <YearView onOpen={setSheet} />}
         {view === "tasks" && <TasksView onOpen={setSheet} />}
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
+        {view === "journal" && <JournalView day={day} setDay={setDay} onOpen={setSheet} />}
+        {view === "reference" && <ReferenceView onBack={back} />}
         {view === "more" && <MoreView onGo={setView} />}
         {view === "reports" && <ReportsView />}
         {view === "search" && <SearchView key={`search-${seed.n}`} onOpen={setSheet} initialText={seed.search} />}

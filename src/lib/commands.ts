@@ -7,7 +7,7 @@ import { HelpKey, searchHelp } from "./help";
 import { THEME_NAMES, THEMES } from "./themes";
 import { CommitmentKind, ThemeName } from "./types";
 
-export type GoView = "today" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings";
+export type GoView = "today" | "journal" | "reference" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings";
 
 export type CommandAction =
   | { type: "go"; view: GoView }
@@ -39,6 +39,7 @@ export interface CommandContext {
 
 const PLACES: { view: GoView; label: string; words: string[] }[] = [
   { view: "today", label: "Today", words: ["today", "home", "day"] },
+  { view: "journal", label: "Journal", words: ["journal", "log", "time journal", "timesheet", "log a call", "log call", "log a visit", "log visit", "call log", "contact log", "calls", "visits", "plan ahead", "block time"] },
   { view: "week", label: "Week", words: ["week", "calendar"] },
   { view: "tasks", label: "Tasks", words: ["tasks", "task list", "to do", "todo"] },
   { view: "expenses", label: "Expenses", words: ["expenses", "expense journal", "reimbursement", "mileage log"] },
@@ -47,6 +48,7 @@ const PLACES: { view: GoView; label: string; words: string[] }[] = [
   { view: "capture", label: "Speak it in", words: ["speak it in", "speak", "dictate", "claude", "capture", "visit notes"] },
   { view: "year", label: "Year plan", words: ["year plan", "year", "plan", "milestones", "fiscal year"] },
   { view: "import", label: "Outlook", words: ["outlook", "outlook import", "outlook export", "import", "export to outlook", "send to outlook", "ics", "outlook calendar"] },
+  { view: "reference", label: "Reference", words: ["reference", "documents", "case document", "case statement", "case"] },
   { view: "settings", label: "Settings", words: ["settings", "preferences", "areas", "tags", "mileage rate", "sign out"] },
 ];
 

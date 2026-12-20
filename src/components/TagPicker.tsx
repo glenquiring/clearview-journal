@@ -72,7 +72,7 @@ export default function TagPicker({ value, onChange, kind = "tag" }: { value: st
     <div className="field grow dd" ref={root} onKeyDown={onKeyDown}>
       <span id={`${kind}-label`}>{words.title}</span>
       <button type="button" className="dd-btn" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${kind}-label ${kind}-summary`} onClick={() => setOpen((o) => !o)}>
-        <span id={`${kind}-summary`} className={selected.length === 0 ? "dd-summary empty" : "dd-summary"}>
+        <span id={`${kind}-summary`} className={selected.length === 0 ? "dd-summary none" : "dd-summary"}>
           {selected.length === 0 ? words.none : selected.map((t) => t.name).join(", ")}
         </span>
         {selected.length > 1 && <span className="dd-count">{selected.length}</span>}

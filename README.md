@@ -192,6 +192,15 @@ Until then the capture screens say it isn't set up, and everything else works.
 | `src/components/HelpPanel.tsx`, `CommandBar.tsx`, `CommandList.tsx` | NEW |
 | `src/App.tsx`, `src/views/SearchView.tsx`, `CaptureView.tsx`, `MoreView.tsx`, `ReportsView.tsx`, `src/styles.css` | REPLACEMENT |
 
+## Journal, contact log and reference documents (added December 20, 2026)
+
+- **Journal** (`src/views/JournalView.tsx`, `src/lib/journal.ts`): log time in one form; log a call, visit, meeting, or coffee or lunch with outcome, notes and a follow-up task; the day's time in order with unlogged gaps; a week timesheet by category; a contact list; and Plan ahead, which blocks time for several things in one step. An entry with several categories is split evenly between them.
+- **Categories** are rows in `tags` with `kind = 'category'` (migration 006). Category and tag names are data in the database, not in this repository.
+- **Reference** (`src/views/ReferenceView.tsx`, `src/lib/documents.ts`): files kept at hand, in the private `documents` bucket. Not part of the backup file.
+- **Outlook** (`src/components/OutlookExport.tsx`): send many entries in one calendar file.
+
+Deployment: run `006_categories.sql` and `007_contacts_documents.sql` before this code goes live (the app reads the new columns).
+
 ## Not yet built
 
 Phase 4 (promises) is built and tested but not in this repository yet.

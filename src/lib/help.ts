@@ -4,7 +4,7 @@
 // screen's help.
 
 export type HelpKey =
-  | "today" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings" | "more"
+  | "today" | "journal" | "reference" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings" | "more"
   | "entry" | "expense" | "commands";
 
 export interface HelpTopic {
@@ -41,6 +41,49 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Next milestone", items: ["The dashed card shows the next milestone on your year plan and how many days away it is."] },
     ],
     tip: "Completing an appointment records its planned time as the time spent, unless you already recorded time on it. You can adjust it afterward.",
+  },
+  journal: {
+    title: "Journal",
+    intro: "Where your time went. Log time as you go, keep a record of calls and visits, and see the day and the week by category.",
+    sections: [
+      { heading: "Log time", items: [
+        "On the Day tab, say what the time went to, set the start and end, and press “Log the time”.",
+        "The buttons 0:15 to 1:30 set the length, counting back from the end time. A new entry starts where the last one ended.",
+        "Choose one or more categories. One stretch of time can serve several things: it is split evenly between its categories in every total.",
+      ] },
+      { heading: "Log a call or visit", items: [
+        "Choose “Log a call or visit”, then the kind: Phone call, Personal visit, Meeting, or Coffee or lunch.",
+        "Record who it was with, the outcome (Connected, Left message, No answer, Rescheduled), and notes about the conversation.",
+        "Add a follow-up task with a due date in the same form. It carries the person's name and the categories.",
+      ] },
+      { heading: "The day", items: [
+        "Logged time is listed in order with its length, kind of contact and categories. Select an entry to change it.",
+        "A stretch of 15 minutes or more between two entries is marked Unlogged. “Fill in” sets the form to that stretch.",
+        "“Where the day went” totals the day by category.",
+      ] },
+      { heading: "Week", items: ["The timesheet: categories down the side, the seven days across, with totals and each category's share. Select a day to open it."] },
+      { heading: "Calls & visits", items: ["Every call and visit, newest first. Find one by name or by words in the notes, or show one kind only."] },
+      { heading: "Plan ahead", items: [
+        "Reserve time for several things in one step: choose the day, then give each block a name, a start and an end.",
+        "Each block becomes an appointment on Today and Week, and can be sent to Outlook.",
+      ] },
+    ],
+    tip: "Log a call the moment it ends. A journal filled in from memory on Friday is mostly guesses.",
+  },
+  reference: {
+    title: "Reference",
+    intro: "Documents kept beside the journal, such as the current case document.",
+    sections: [
+      { heading: "Adding", items: [
+        "Choose a PDF, Word or text file up to 25 MB, give it a title and its year or period, and press “Add the document”.",
+        "When next year's version is ready, add it the same way. The newest is listed first; earlier ones stay until you remove them.",
+      ] },
+      { heading: "Opening and removing", items: [
+        "Select a document to open it in a new tab. The link is private and lasts an hour.",
+        "The trash button removes a document and its file, after you confirm.",
+      ] },
+      { heading: "Privacy", items: ["Files are stored in your own account. Only your sign-in can open them. They are not included in the journal backup file."] },
+    ],
   },
   week: {
     title: "Week",
@@ -220,7 +263,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
   more: {
     title: "More",
     intro: "The screens that do not fit in the phone's bottom bar.",
-    sections: [{ heading: "What is here", items: ["Year plan, Speak it in, Outlook and Settings. On a wide screen these are all in the left sidebar."] }],
+    sections: [{ heading: "What is here", items: ["Search, Year plan, Speak it in, Outlook, Reference and Settings. On a wide screen these are all in the left sidebar."] }],
   },
   entry: {
     title: "The entry panel",
@@ -294,7 +337,11 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I bring my Outlook calendar in?", answer: "Save the calendar from Outlook as an .ics file, then choose it under Outlook, “Bring in from Outlook”.", topic: "import" },
   { question: "How do I set the mileage rate?", answer: "Settings, Expenses, “Mileage rate”. New mileage lines use it; old lines keep the rate they were entered with.", topic: "settings" },
   { question: "How do I get reimbursed?", answer: "In Expenses, filter to “To submit”, press “Export as CSV”, and send the file with your request. Then mark the lines Submitted.", topic: "expenses" },
-  { question: "How do I record time I already spent?", answer: "Add a Time log from the plus button on Today, or open any entry and add time by hand.", topic: "entry" },
+  { question: "How do I record time I already spent?", answer: "Open Journal, say what the time went to, set the start and end, and press “Log the time”.", topic: "journal" },
+  { question: "How do I log a phone call or a visit?", answer: "Journal, “Log a call or visit”. Choose the kind, who it was with, the outcome, and write your notes. Add a follow-up task in the same form.", topic: "journal" },
+  { question: "How do I see where my week went?", answer: "Journal, Week tab: a timesheet by category and day, with each category's share.", topic: "journal" },
+  { question: "How do I block time for several things at once?", answer: "Journal, Plan ahead: choose the day, list the blocks with their times, and press “Block the time”.", topic: "journal" },
+  { question: "Where do I keep the case document?", answer: "Reference. Add the file with its title and year; add the new one each year.", topic: "reference" },
   { question: "How do I make something repeat?", answer: "When adding a new entry, choose how often under Repeats. A task needs a first due date.", topic: "entry" },
   { question: "How do I stop a repeating entry?", answer: "Open any one of them and press “Stop repeating”. Past and completed ones are kept.", topic: "entry" },
   { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },

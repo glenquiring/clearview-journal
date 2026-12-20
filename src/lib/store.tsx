@@ -14,11 +14,13 @@ import {
   Area, AreaColor, Commitment, CommitmentKind, ExpenseCategory, ExpenseLine, ExpensePhoto, ExpenseStatus, PaidWith,
   PriorityFlag, Repeat, Settings, Tag, TagLink, ThemeName, TimeBlock,
   TagKind,
+  ContactType,
+  Outcome,
 } from "./types";
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
-  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid";
+  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome";
 const REPEAT_COLS =
   "id,kind,title,area_id,person,location,notes,priority_flag,delegated_to,tag_ids,start_time,end_time,frequency,every,starts_on,ends_on,generated_through";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
@@ -78,6 +80,9 @@ export interface CommitmentInput {
   due_date?: string | null;
   priority_flag?: PriorityFlag | null;
   delegated_to?: string | null;
+  /** A contact entry. Left out, an update keeps what is stored. */
+  contact_type?: ContactType | null;
+  outcome?: Outcome | null;
   /** Appointment: the planned block. */
   planned?: Span;
   /** Time log: the actual block. */
@@ -340,6 +345,7 @@ function commitmentRow(input: CommitmentInput) {
     due_date: input.due_date || null,
     priority_flag: input.priority_flag ?? null,
     delegated_to: input.priority_flag === "delegated" ? blank(input.delegated_to) : null,
+    ...(input.contact_type !== undefined ? { contact_type: input.contact_type, outcome: input.contact_type ? (input.outcome ?? null) : null } : {}),
   };
 }
 

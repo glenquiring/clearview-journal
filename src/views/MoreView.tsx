@@ -1,14 +1,16 @@
 // Path: src/views/MoreView.tsx   Change type: NEW
 // The screens that don't fit in the bottom bar.
 
-import { ChevronRight, FileInput, Flag, Mic, Settings as SettingsIcon } from "lucide-react";
+import { BookOpen, ChevronRight, FileInput, Flag, Mic, Search, Settings as SettingsIcon } from "lucide-react";
 
-export type MoreTarget = "year" | "reports" | "search" | "capture" | "import" | "settings";
+export type MoreTarget = "year" | "reports" | "search" | "capture" | "import" | "reference" | "settings";
 
 const ITEMS: { target: MoreTarget; label: string; hint: string; Icon: typeof Flag }[] = [
+  { target: "search", label: "Search", hint: "Find any entry by word, kind, area or tag", Icon: Search },
   { target: "year", label: "Year plan", hint: "Milestones and hard deadlines, month by month", Icon: Flag },
   { target: "capture", label: "Speak it in", hint: "Say or type it; Claude sorts it into entries", Icon: Mic },
-  { target: "import", label: "Outlook", hint: "Bring in a calendar file", Icon: FileInput },
+  { target: "import", label: "Outlook", hint: "Send entries to Outlook, or bring a calendar in", Icon: FileInput },
+  { target: "reference", label: "Reference", hint: "Documents kept at hand, such as the case document", Icon: BookOpen },
   { target: "settings", label: "Settings", hint: "Themes, areas, tags, expenses, backup", Icon: SettingsIcon },
 ];
 

@@ -9,7 +9,7 @@ import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
 import { CommitmentInput, useLedger } from "../lib/store";
-import { CommitmentKind, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, PriorityFlag } from "../lib/types";
+import { CommitmentKind, CONTACT_LABELS, CONTACT_ORDER, ContactType, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, Outcome, OUTCOME_LABELS, OUTCOME_ORDER, PriorityFlag } from "../lib/types";
 import { ExpenseTarget } from "./ExpenseSheet";
 import TagPicker from "./TagPicker";
 
@@ -71,6 +71,8 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const [person, setPerson] = useState(existing?.person ?? pre.person ?? "");
   const [location, setLocation] = useState(existing?.location ?? pre.location ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? pre.notes ?? "");
+  const [contactType, setContactType] = useState<ContactType | "">(existing?.contact_type ?? "");
+  const [outcome, setOutcome] = useState<Outcome | "">(existing?.outcome ?? "");
   const [repeatChoice, setRepeatChoice] = useState("");
   const [repeatUntil, setRepeatUntil] = useState("");
   const [confirmStop, setConfirmStop] = useState(false);
@@ -112,6 +114,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       priority_flag: kind === "task" ? flag || null : null,
       delegated_to: delegatedTo,
       tag_ids: tagIds,
+      ...(kind === "log" ? { contact_type: contactType || null, outcome: contactType && outcome ? outcome : null } : {}),
     };
     if (kind === "milestone" && !date) return setFormError("Pick the milestone's date.");
     if (kind === "task" && flag === "hard_deadline" && !dueDate) return setFormError("A hard deadline needs a due date.");
@@ -265,7 +268,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
             </label>
           )}
 
-          {kind === "appointment" && (
+          {(kind === "appointment" || (kind === "log" && contactType !== "")) && (
             <div className="field-row">
               <label className="field grow">
                 <span>Person</span>
@@ -325,6 +328,35 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                   </button>
                 ))}
             </section>
+          )}
+
+          {kind === "log" && (
+            <div className="field-row">
+              <label className="field grow">
+                <span>Contact</span>
+                <select value={contactType} onChange={(e) => setContactType(e.target.value as ContactType | "")}>
+                  <option value="">Not a call or visit</option>
+                  {CONTACT_ORDER.map((t) => (
+                    <option key={t} value={t}>
+                      {CONTACT_LABELS[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {contactType && (
+                <label className="field grow">
+                  <span>Outcome</span>
+                  <select value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome | "")}>
+                    <option value="">Not recorded</option>
+                    {OUTCOME_ORDER.map((o) => (
+                      <option key={o} value={o}>
+                        {OUTCOME_LABELS[o]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
           )}
 
           <div className="field-row">

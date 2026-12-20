@@ -8,7 +8,7 @@ import { Command } from "../lib/commands";
 import { HELP, HelpKey, HOW_TO } from "../lib/help";
 import CommandList from "./CommandList";
 
-const TOPIC_ORDER: HelpKey[] = ["today", "week", "tasks", "expenses", "reports", "search", "capture", "year", "import", "settings", "entry", "expense", "commands"];
+const TOPIC_ORDER: HelpKey[] = ["today", "journal", "week", "tasks", "expenses", "reports", "search", "capture", "year", "import", "reference", "settings", "entry", "expense", "commands"];
 
 interface Props {
   /** The topic for the screen in view. */

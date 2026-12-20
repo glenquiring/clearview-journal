@@ -37,6 +37,9 @@ export interface Commitment {
   created_at: string;
   updated_at: string;
   /** Set on an occurrence of a repeating entry. */
+  /** A journal entry that records a contact with someone (migration 007). */
+  contact_type?: ContactType | null;
+  outcome?: Outcome | null;
   repeat_id?: string | null;
   repeat_on?: string | null;
   /** Set on an event imported from a calendar file. */
@@ -51,6 +54,27 @@ export interface TimeBlock {
   starts_at: string;
   /** ISO timestamp; null only while a timer is running. */
   ends_at: string | null;
+}
+
+export type ContactType = "call" | "visit" | "meeting" | "meal";
+export type Outcome = "connected" | "left_message" | "no_answer" | "rescheduled";
+
+export const CONTACT_LABELS: Record<ContactType, string> = { call: "Phone call", visit: "Personal visit", meeting: "Meeting", meal: "Coffee or lunch" };
+export const CONTACT_ORDER: ContactType[] = ["call", "visit", "meeting", "meal"];
+export const OUTCOME_LABELS: Record<Outcome, string> = { connected: "Connected", left_message: "Left message", no_answer: "No answer", rescheduled: "Rescheduled" };
+export const OUTCOME_ORDER: Outcome[] = ["connected", "left_message", "no_answer", "rescheduled"];
+
+/** A file kept for reference, such as the current case document. */
+export interface ReferenceDocument {
+  id: string;
+  title: string;
+  period: string | null;
+  note: string | null;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export type TagKind = "tag" | "category";
