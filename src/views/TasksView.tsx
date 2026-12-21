@@ -8,8 +8,7 @@ import TaskRow from "../components/TaskRow";
 import { localDateStr } from "../lib/dates";
 import { daysOverdue, tasksByTier, withoutFutureRepeats } from "../lib/ledger";
 import { useLedger } from "../lib/store";
-import { areaVar } from "../lib/themes";
-import { FLAG_LABELS } from "../lib/types";
+import { Commitment, FLAG_LABELS, sourceLabel } from "../lib/types";
 
 const TIER_TITLES: Record<string, string> = {
   ...FLAG_LABELS,
@@ -25,7 +24,10 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
   const [showDone, setShowDone] = useState(false);
 
   const tagged = tagId ? new Set(links.filter((l) => l.tag_id === tagId).map((l) => l.commitment_id)) : null;
-  const tasks = visible.filter((c) => c.kind === "task" && (!tagged || tagged.has(c.id)));
+  const [source, setSource] = useState("");
+  const sources = [...new Set(visible.filter((c) => c.kind === "task" && c.source).map((c) => c.source as string))].sort();
+  const fromSource = (c: Commitment) => source === "" || (source === "me" ? !c.source : c.source === source);
+  const tasks = visible.filter((c) => c.kind === "task" && (!tagged || tagged.has(c.id)) && fromSource(c));
   const open = withoutFutureRepeats(tasks, today).filter((t) => !t.done);
   const overdue = open.filter((t) => daysOverdue(t, today) > 0).length;
   const done = tasks
@@ -48,17 +50,42 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
         </button>
       </header>
 
-      {tags.length > 0 && (
-        <div className="chips" role="group" aria-label="Filter by tag">
-          <button className={tagId === "" ? "chip on" : "chip plain"} aria-pressed={tagId === ""} onClick={() => setTagId("")}>
-            All tags
-          </button>
-          {tags.map((t) => (
-            <button key={t.id} className={tagId === t.id ? "chip on" : "chip plain"} aria-pressed={tagId === t.id} onClick={() => setTagId(t.id)}>
-              <span className="dot" style={{ background: areaVar(t.color) }} aria-hidden="true" />
-              {t.name}
-            </button>
-          ))}
+      {(tags.length > 0 || sources.length > 0) && (
+        <div className="field-row">
+          {tags.length > 0 && (
+            <label className="field grow">
+              <span>Category or tag</span>
+              <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
+                <option value="">All</option>
+                {(["category", "tag"] as const).map((kind) => {
+                  const group = tags.filter((t) => t.kind === kind);
+                  return group.length === 0 ? null : (
+                    <optgroup key={kind} label={kind === "category" ? "Categories" : "Tags"}>
+                      {group.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
+              </select>
+            </label>
+          )}
+          {sources.length > 0 && (
+            <label className="field grow">
+              <span>Added by</span>
+              <select value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="">Anyone</option>
+                <option value="me">Me, in the app</option>
+                {sources.map((name) => (
+                  <option key={name} value={name}>
+                    {sourceLabel(name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       )}
 

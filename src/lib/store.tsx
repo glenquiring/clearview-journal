@@ -20,7 +20,7 @@ import {
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
-  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome";
+  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome,source";
 const REPEAT_COLS =
   "id,kind,title,area_id,person,location,notes,priority_flag,delegated_to,tag_ids,start_time,end_time,frequency,every,starts_on,ends_on,generated_through";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";

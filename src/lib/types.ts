@@ -37,6 +37,8 @@ export interface Commitment {
   created_at: string;
   updated_at: string;
   /** Set on an occurrence of a repeating entry. */
+  /** Who added the entry when it was not typed into the app, such as "duet" (migration 008). */
+  source?: string | null;
   /** A journal entry that records a contact with someone (migration 007). */
   contact_type?: ContactType | null;
   outcome?: Outcome | null;
@@ -198,4 +200,9 @@ export interface Repeat {
   starts_on: string;
   ends_on: string | null;
   generated_through: string | null;
+}
+
+/** How a source is shown: "duet" reads "Duet". */
+export function sourceLabel(source: string): string {
+  return source.charAt(0).toUpperCase() + source.slice(1);
 }

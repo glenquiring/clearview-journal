@@ -118,6 +118,11 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Select a task to open it and set its due date, priority, area, tags and notes.",
         "The area buttons at the top of Today also control which areas show here.",
       ] },
+      { heading: "Narrowing the list", items: [
+        "“Category or tag” shows only the tasks carrying the one you choose.",
+        "“Added by” appears once an assistant such as Claude Duet has added tasks. Choose it to review what it added, or “Me, in the app” to see only your own.",
+        "A task an assistant added says so under its title.",
+      ] },
     ],
     tip: "Set the priority when you add the task. A list where everything is unmarked tells you nothing about what to do first.",
   },

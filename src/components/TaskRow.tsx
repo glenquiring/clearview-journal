@@ -1,10 +1,10 @@
-// Path: src/components/TaskRow.tsx   Change type: NEW
+// Path: src/components/TaskRow.tsx   Change type: REPLACEMENT (shows who added a task when it was not typed in the app)
 import { Check, Play } from "lucide-react";
 import { fmtShortDate } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { daysOverdue, runningBlock } from "../lib/ledger";
 import { useLedger } from "../lib/store";
-import { Commitment, FLAG_LABELS } from "../lib/types";
+import { Commitment, FLAG_LABELS, sourceLabel } from "../lib/types";
 
 export default function TaskRow({ task, today, onOpen }: { task: Commitment; today: string; onOpen: (id: string) => void }) {
   const ledger = useLedger();
@@ -31,7 +31,7 @@ export default function TaskRow({ task, today, onOpen }: { task: Commitment; tod
       <button className="row-main" onClick={() => onOpen(task.id)}>
         <span className="row-text">
           <span className={task.done ? "row-title regular struck" : "row-title regular"}>{task.title}</span>
-          <span className="row-meta">{meta(task, [due, task.delegated_to ? `to ${task.delegated_to}` : ""])}</span>
+          <span className="row-meta">{meta(task, [due, task.delegated_to ? `to ${task.delegated_to}` : "", task.source ? `added by ${sourceLabel(task.source)}` : ""])}</span>
         </span>
       </button>
       {overdue > 0 ? (

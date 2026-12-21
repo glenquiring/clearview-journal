@@ -201,6 +201,20 @@ Until then the capture screens say it isn't set up, and everything else works.
 
 Deployment: run `006_categories.sql` and `007_contacts_documents.sql` before this code goes live (the app reads the new columns).
 
+## Working with an assistant (added December 21, 2026)
+
+`supabase/migrations/008_agent_doorway.sql` adds database functions for an AI assistant that reaches the journal through a database connection rather than through the app. Only the database owner's connection can call them; the app's sign-ins and the public cannot.
+
+| Function | What it does |
+|---|---|
+| `journal_lists()` | The owner's areas, categories and tags, and the allowed priorities, contact kinds and outcomes |
+| `journal_upsert_tasks(items)` | Add or update up to 500 tasks and milestones in one call. Each item carries the sender's own `id`; sending it again updates the same entry. Returns what was added, updated and not saved, with reasons |
+| `journal_log_time(items)` | Log time already spent, including calls and visits |
+| `journal_tasks(which)` | Read tasks: `open`, `overdue`, `due_soon`, `done_recently`, `all` |
+| `journal_summary()` | Counts and hours for a morning brief |
+
+Entries added this way carry `source` (for example `duet`) and show "added by Duet" in the app; Tasks has an "Added by" filter.
+
 ## Not yet built
 
 Phase 4 (promises) is built and tested but not in this repository yet.
