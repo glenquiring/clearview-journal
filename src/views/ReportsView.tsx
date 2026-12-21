@@ -143,6 +143,7 @@ export default function ReportsView() {
           from={range.from}
           to={range.to}
           categoryNames={lookups.categoryNames}
+          tagNames={lookups.tagNames}
           filterNote={filterNote}
           now={now}
         />

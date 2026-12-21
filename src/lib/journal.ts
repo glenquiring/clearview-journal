@@ -70,11 +70,11 @@ export interface ShareRow {
 }
 
 /** A day's or week's logged minutes by category, each entry split evenly across its categories. */
-export function byCategory(rows: JournalRow[], categoryNames: (c: Commitment) => string[]): ShareRow[] {
+export function byCategory(rows: JournalRow[], categoryNames: (c: Commitment) => string[], none = "No category"): ShareRow[] {
   const totals = new Map<string, number>();
   for (const row of rows) {
     const names = categoryNames(row.commitment);
-    const labels = names.length > 0 ? names : ["No category"];
+    const labels = names.length > 0 ? names : [none];
     for (const label of labels) totals.set(label, (totals.get(label) ?? 0) + row.minutes / labels.length);
   }
   return [...totals.entries()].map(([label, minutes]) => ({ label, minutes })).sort((a, b) => b.minutes - a.minutes || a.label.localeCompare(b.label));
@@ -152,7 +152,16 @@ export const MAX_DAY_COLUMNS = 14;
  * column per day; longer shows a column per week (Sunday to Saturday, cut to
  * the period). An entry with several categories is split evenly between them.
  */
-export function timesheet(commitments: Commitment[], blocks: TimeBlock[], from: string, to: string, categoryNames: (c: Commitment) => string[], now: Date = new Date()): Timesheet {
+export function timesheet(
+  commitments: Commitment[],
+  blocks: TimeBlock[],
+  from: string,
+  to: string,
+  categoryNames: (c: Commitment) => string[],
+  now: Date = new Date(),
+  /** The row for time with no label, such as "No category" or "No tag". */
+  none = "No category",
+): Timesheet {
   const days: string[] = [];
   for (let d = from; d <= to && days.length < 800; d = addDays(d, 1)) days.push(d);
   const byWeek = days.length > MAX_DAY_COLUMNS;
@@ -183,7 +192,7 @@ export function timesheet(commitments: Commitment[], blocks: TimeBlock[], from: 
       const kind = row.commitment.contact_type;
       if (kind) contacts[kind] = (contacts[kind] ?? 0) + 1;
     }
-    for (const share of byCategory(logged, categoryNames)) {
+    for (const share of byCategory(logged, categoryNames, none)) {
       const cells = table.get(share.label) ?? Array(columns.length).fill(0);
       cells[columnOf.get(d) as number] += share.minutes;
       table.set(share.label, cells);
@@ -192,7 +201,7 @@ export function timesheet(commitments: Commitment[], blocks: TimeBlock[], from: 
   const rows = [...table.entries()]
     .map(([label, minutes]) => ({ label, minutes, total: minutes.reduce((a, b) => a + b, 0) }))
     .filter((r) => r.total >= 0.5) // under half a minute would print as zero
-    .sort((a, b) => (a.label === "No category" ? 1 : b.label === "No category" ? -1 : a.label.localeCompare(b.label)));
+    .sort((a, b) => (a.label === none ? 1 : b.label === none ? -1 : a.label.localeCompare(b.label)));
   const columnTotals = columns.map((_, i) => rows.reduce((sum, r) => sum + r.minutes[i], 0));
   return { columns, byWeek, rows, columnTotals, total: columnTotals.reduce((a, b) => a + b, 0), daysWithTime, entries: counted.size, contacts };
 }

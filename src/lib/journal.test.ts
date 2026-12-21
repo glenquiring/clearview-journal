@@ -92,6 +92,12 @@ describe("the timesheet report", () => {
     expect(sheet.columnTotals).toEqual([225, 0, 120]);
     expect(sheet.rows.find((r) => r.label === "No category")?.minutes).toEqual([45, 0, 120]);
   });
+  it("can be arranged by tag, with its own row for untagged time", () => {
+    const tags: Record<string, string[]> = { calls: ["donor-contact"], visit: ["donor-contact", "stewardship"] };
+    const sheet = timesheet(list, blocks, "2026-12-20", "2026-12-26", (x) => tags[x.id] ?? [], new Date(), "No tag");
+    expect(sheet.rows.map((r) => [r.label, r.total])).toEqual([["donor-contact", 135], ["stewardship", 45], ["No tag", 45]]);
+    expect(sheet.total).toBe(225);
+  });
   it("is empty when nothing was logged", () => {
     const sheet = timesheet(list, [], "2026-12-20", "2026-12-26", names);
     expect(sheet.rows).toEqual([]);

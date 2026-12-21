@@ -30,16 +30,40 @@ interface Props {
   from: string;
   to: string;
   categoryNames: (c: Commitment) => string[];
+  tagNames: (c: Commitment) => string[];
   /** The area or category the report was narrowed to, if any. */
   filterNote: string;
   now: Date;
 }
 
-export default function Timesheet({ commitments, blocks, from, to, categoryNames, filterNote, now }: Props) {
+type Arrange = "category" | "tag" | "day";
+const ARRANGE: { value: Arrange; label: string }[] = [
+  { value: "category", label: "Category" },
+  { value: "tag", label: "Tag" },
+  { value: "day", label: "Day" },
+];
+
+export default function Timesheet({ commitments, blocks, from, to, categoryNames, tagNames, filterNote, now }: Props) {
+  const [arrange, setArrange] = useState<Arrange>("category");
   const [heading, setHeading] = useState<Heading>(loadHeading);
   const [decimal, setDecimal] = useState(true);
   const [notes, setNotes] = useState("");
-  const sheet = useMemo(() => timesheet(commitments, blocks, from, to, categoryNames, now), [commitments, blocks, from, to, categoryNames, now]);
+  const byTag = arrange === "tag";
+  const sheet = useMemo(
+    () => timesheet(commitments, blocks, from, to, byTag ? tagNames : categoryNames, now, byTag ? "No tag" : "No category"),
+    [commitments, blocks, from, to, byTag, tagNames, categoryNames, now],
+  );
+  // By day turns the grid on its side: a row for each day (or week), a column for each category.
+  const grid =
+    arrange === "day"
+      ? {
+          corner: sheet.byWeek ? "Week" : "Day",
+          columns: sheet.rows.map((r) => ({ key: r.label, top: r.label, bottom: "" })),
+          rows: sheet.columns.map((col, i) => ({ label: `${col.top} ${col.bottom}`, minutes: sheet.rows.map((r) => r.minutes[i]), total: sheet.columnTotals[i] })),
+          columnTotals: sheet.rows.map((r) => r.total),
+        }
+      : { corner: byTag ? "Tag" : "Category", columns: sheet.columns, rows: sheet.rows, columnTotals: sheet.columnTotals };
+  const one = byTag ? "tag" : "category";
 
   const change = (patch: Partial<Heading>) => {
     const next = { ...heading, ...patch };
@@ -90,6 +114,16 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
           <span>Notes to print under the table (optional)</span>
           <textarea rows={2} value={notes} maxLength={1200} onChange={(e) => setNotes(e.target.value)} />
         </label>
+        <div className="field">
+          <span id="ts-arrange">Arrange the rows by</span>
+          <div className="segmented block" role="group" aria-labelledby="ts-arrange">
+            {ARRANGE.map((a) => (
+              <button key={a.value} type="button" className={arrange === a.value ? "seg on" : "seg"} aria-pressed={arrange === a.value} onClick={() => setArrange(a.value)}>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="check-row">
           <input type="checkbox" checked={decimal} onChange={(e) => setDecimal(e.target.checked)} />
           <span>Show hours as decimals (1.25) instead of hours and minutes (1:15)</span>
@@ -122,12 +156,12 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                 <thead>
                   <tr>
                     <th scope="col" className="ts-label">
-                      Category
+                      {grid.corner}
                     </th>
-                    {sheet.columns.map((col) => (
+                    {grid.columns.map((col) => (
                       <th key={col.key} scope="col">
                         {col.top}
-                        <span>{col.bottom}</span>
+                        {col.bottom && <span>{col.bottom}</span>}
                       </th>
                     ))}
                     <th scope="col">Total</th>
@@ -135,13 +169,13 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                   </tr>
                 </thead>
                 <tbody>
-                  {sheet.rows.map((row) => (
+                  {grid.rows.map((row) => (
                     <tr key={row.label}>
                       <th scope="row" className="ts-label">
                         {row.label}
                       </th>
                       {row.minutes.map((m, i) => (
-                        <td key={sheet.columns[i].key}>{hours(m)}</td>
+                        <td key={grid.columns[i].key}>{hours(m)}</td>
                       ))}
                       <td className="ts-strong">{hours(row.total)}</td>
                       <td>{Math.round((row.total / sheet.total) * 100)}%</td>
@@ -153,8 +187,8 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                     <th scope="row" className="ts-label">
                       Total hours
                     </th>
-                    {sheet.columnTotals.map((m, i) => (
-                      <td key={sheet.columns[i].key} className="ts-strong">
+                    {grid.columnTotals.map((m, i) => (
+                      <td key={grid.columns[i].key} className="ts-strong">
                         {hours(m)}
                       </td>
                     ))}
@@ -196,7 +230,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
         )}
 
         <p className="ts-fine">
-          Hours are time logged in the journal{sheet.byWeek ? ", shown by week (Sunday to Saturday)" : ""}. An entry that serves several categories is divided evenly
+          Hours are time logged in the journal{sheet.byWeek ? ", shown by week (Sunday to Saturday)" : ""}. An entry with more than one {one} is divided evenly
           between them.{decimal ? " Each figure is rounded to the nearest hundredth of an hour; totals are added before rounding." : ""}
         </p>
 

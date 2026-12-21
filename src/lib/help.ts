@@ -164,6 +164,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Expenses", items: ["Totals by category, by area and by status for the period."] },
       { heading: "Timesheet for a supervisor", items: [
         "Choose the Timesheet layout for one page laid out like a timesheet: categories down the side, days across (weeks, when the period is longer than two weeks), with totals and each category's share.",
+        "Arrange the rows by Category, by Tag, or by Day (days down the side, categories across).",
         "Fill in your name, title, organization and who it is prepared for; they are remembered on this device. Add notes to print under the table if you like.",
         "Narrow to the Work area so personal time is left out.",
         "It shows how many calls and visits were logged, never names or notes. It prints sideways, with lines to sign.",
