@@ -79,7 +79,15 @@ export interface ReferenceDocument {
   created_at: string;
 }
 
-export type TagKind = "tag" | "category";
+export type TagKind = "tag" | "category" | "subcategory";
+
+/** The three kinds of label, in the order they are shown, and how each is named. */
+export const LABEL_KINDS: TagKind[] = ["category", "subcategory", "tag"];
+export const KIND_WORDS: Record<TagKind, { title: string; one: string }> = {
+  category: { title: "Categories", one: "category" },
+  subcategory: { title: "Subcategories", one: "subcategory" },
+  tag: { title: "Tags", one: "tag" },
+};
 
 /** A label on an entry. A category says what the time serves; a tag says what kind of activity it was. */
 export interface Tag {
@@ -87,6 +95,8 @@ export interface Tag {
   name: string;
   color: AreaColor;
   kind: TagKind;
+  /** A subcategory belongs to one area and is offered only on entries in it. */
+  area_id?: string | null;
 }
 
 /** One tag on one commitment. */

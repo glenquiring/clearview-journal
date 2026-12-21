@@ -24,7 +24,7 @@ const COMMITMENT_COLS =
 const REPEAT_COLS =
   "id,kind,title,area_id,person,location,notes,priority_flag,delegated_to,tag_ids,start_time,end_time,frequency,every,starts_on,ends_on,generated_through";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
-const TAG_COLS = "id,name,color,kind";
+const TAG_COLS = "id,name,color,kind,area_id";
 const LINK_COLS = "commitment_id,tag_id";
 const SETTINGS_COLS = "theme,hidden_area_ids,mileage_rate";
 const CATEGORY_COLS = "id,name,sort_order";
@@ -132,8 +132,8 @@ interface LedgerContext extends Snapshot {
   /** Marks many entries as sent, after a calendar file holding them was downloaded. */
   markManySentToOutlook: (ids: string[]) => Promise<boolean>;
   /** Creates a tag, or returns the existing one with that name. */
-  addTag: (name: string, color?: AreaColor, kind?: TagKind) => Promise<Tag | null>;
-  updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color">>) => Promise<boolean>;
+  addTag: (name: string, color?: AreaColor, kind?: TagKind, areaId?: string | null) => Promise<Tag | null>;
+  updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color" | "area_id">>) => Promise<boolean>;
   deleteTag: (id: string) => Promise<boolean>;
   /** Returns the saved line so photos can be attached to it, or null on failure. */
   addExpense: (input: ExpenseInput) => Promise<ExpenseLine | null>;
@@ -761,13 +761,13 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           putCommitment(row);
         }),
 
-      addTag: async (name, color = "sky", kind = "tag") => {
+      addTag: async (name, color = "sky", kind = "tag", areaId = null) => {
         const clean = name.trim();
         if (!clean) return null;
         const existing = data.tags.find((t) => t.name.toLowerCase() === clean.toLowerCase());
         if (existing) return existing;
         try {
-          const row = unwrap(await supabase.from("tags").insert({ name: clean, color, kind }).select(TAG_COLS).single()) as Tag;
+          const row = unwrap(await supabase.from("tags").insert({ name: clean, color, kind, area_id: kind === "subcategory" ? areaId : null }).select(TAG_COLS).single()) as Tag;
           setData((d) => ({ ...d, tags: [...d.tags, row].sort((a, b) => a.name.localeCompare(b.name)) }));
           return row;
         } catch (e) {

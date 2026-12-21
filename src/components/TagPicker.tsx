@@ -8,16 +8,21 @@ import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { tagUsage } from "../lib/ledger";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
-import { TagKind } from "../lib/types";
+import { KIND_WORDS, TagKind } from "../lib/types";
 
-const WORDS: Record<TagKind, { title: string; one: string; none: string; find: string }> = {
-  tag: { title: "Tags", one: "tag", none: "No tags", find: "Find or create a tag…" },
-  category: { title: "Categories", one: "category", none: "No categories", find: "Find or create a category…" },
-};
+const COLORS: Record<TagKind, "primary" | "violet" | "sky"> = { category: "primary", subcategory: "violet", tag: "sky" };
 
-/** `value` holds the entry's categories and tags together; each picker shows and changes only its own kind. */
-export default function TagPicker({ value, onChange, kind = "tag" }: { value: string[]; onChange: (tagIds: string[]) => void; kind?: TagKind }) {
-  const words = WORDS[kind];
+interface Props {
+  /** The entry's categories, subcategories and tags together; each picker shows and changes only its own kind. */
+  value: string[];
+  onChange: (tagIds: string[]) => void;
+  kind?: TagKind;
+  /** The entry's area. Subcategories are offered only for their own area. */
+  areaId?: string | null;
+}
+
+export default function TagPicker({ value, onChange, kind = "tag", areaId = null }: Props) {
+  const words = { title: KIND_WORDS[kind].title, one: KIND_WORDS[kind].one, none: `No ${KIND_WORDS[kind].title.toLowerCase()}`, find: `Find or create a ${KIND_WORDS[kind].one}…` };
   const ledger = useLedger();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -27,7 +32,7 @@ export default function TagPicker({ value, onChange, kind = "tag" }: { value: st
 
   // Categories keep their alphabetical order, so coded names (L1, L2, C, SP) stay grouped; tags list the most used first.
   const mine = ledger.tags
-    .filter((t) => t.kind === kind)
+    .filter((t) => t.kind === kind && (kind !== "subcategory" || !t.area_id || t.area_id === areaId))
     .sort((a, b) => (kind === "tag" ? (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) : 0) || a.name.localeCompare(b.name));
   const selected = mine.filter((t) => value.includes(t.id));
   const query = text.trim().toLowerCase();
@@ -47,7 +52,7 @@ export default function TagPicker({ value, onChange, kind = "tag" }: { value: st
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
 
   const create = async () => {
-    const tag = await ledger.addTag(text, kind === "category" ? "primary" : "sky", kind);
+    const tag = await ledger.addTag(text, COLORS[kind], kind, areaId);
     if (tag) {
       if (!value.includes(tag.id)) onChange([...value, tag.id]);
       setText("");

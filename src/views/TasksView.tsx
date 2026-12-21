@@ -8,7 +8,7 @@ import TaskRow from "../components/TaskRow";
 import { localDateStr } from "../lib/dates";
 import { daysOverdue, tasksByTier, withoutFutureRepeats } from "../lib/ledger";
 import { useLedger } from "../lib/store";
-import { Commitment, FLAG_LABELS, sourceLabel } from "../lib/types";
+import { Commitment, FLAG_LABELS, KIND_WORDS, LABEL_KINDS, sourceLabel } from "../lib/types";
 
 const TIER_TITLES: Record<string, string> = {
   ...FLAG_LABELS,
@@ -54,13 +54,13 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
         <div className="field-row">
           {tags.length > 0 && (
             <label className="field grow">
-              <span>Category or tag</span>
+              <span>Category, subcategory or tag</span>
               <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
                 <option value="">All</option>
-                {(["category", "tag"] as const).map((kind) => {
+                {LABEL_KINDS.map((kind) => {
                   const group = tags.filter((t) => t.kind === kind);
                   return group.length === 0 ? null : (
-                    <optgroup key={kind} label={kind === "category" ? "Categories" : "Tags"}>
+                    <optgroup key={kind} label={KIND_WORDS[kind].title}>
                       {group.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.name}

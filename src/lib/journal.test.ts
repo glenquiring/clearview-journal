@@ -146,3 +146,28 @@ describe("the timesheet list", () => {
     expect(groupSheet(lines, "category", { kind: "category", name: "Meetings" }).map((g) => [g.label, g.minutes])).toEqual([["Meetings", 30]]);
   });
 });
+
+import { labelsForArea } from "./labels";
+
+describe("subcategories", () => {
+  it("groups the timesheet by subcategory and can report on one alone", () => {
+    const subs: Record<string, string[]> = { calls: ["Donor calls"], visit: ["Donor visit", "Major gifts"] };
+    const blocks = [b("1", "calls", "2026-12-21", "09:00", "10:00"), b("2", "visit", "2026-12-22", "13:00", "14:30"), b("3", "admin", "2026-12-22", "08:00", "08:30")];
+    const lines = sheetLines(commitments, blocks, "2026-12-20", "2026-12-26", names, () => [], new Date(), (x) => subs[x.id] ?? []);
+    expect(lines.map((l) => l.subcategories)).toEqual([["Donor calls"], [], ["Donor visit", "Major gifts"]]);
+    expect(groupSheet(lines, "subcategory", null).map((g) => [g.label, g.minutes])).toEqual([["Donor calls", 60], ["Donor visit", 45], ["Major gifts", 45], ["No subcategory", 30]]);
+    const focus = { kind: "subcategory" as const, name: "Major gifts" };
+    expect(groupSheet(lines, "subcategory", focus).map((g) => [g.label, g.minutes])).toEqual([["Major gifts", 45]]);
+    expect(groupSheet(lines, "day", focus).map((g) => [g.label, g.minutes])).toEqual([["2026-12-22", 45]]);
+  });
+  it("drops a subcategory that belongs to another area", () => {
+    const tags = [
+      { id: "c", name: "Cat", color: "primary" as const, kind: "category" as const },
+      { id: "w", name: "Major gifts", color: "violet" as const, kind: "subcategory" as const, area_id: "work" },
+      { id: "p", name: "Garden", color: "violet" as const, kind: "subcategory" as const, area_id: "home" },
+      { id: "any", name: "Anywhere", color: "violet" as const, kind: "subcategory" as const, area_id: null },
+    ];
+    expect(labelsForArea(tags, ["c", "w", "p", "any", "gone"], "work")).toEqual(["c", "w", "any", "gone"]);
+    expect(labelsForArea(tags, ["c", "w", "p"], null)).toEqual(["c"]);
+  });
+});

@@ -226,6 +226,7 @@ export interface SheetLine {
   minutes: number;
   commitment: Commitment;
   categories: string[];
+  subcategories: string[];
   tags: string[];
 }
 
@@ -238,21 +239,23 @@ export function sheetLines(
   categoryNames: (c: Commitment) => string[],
   tagNames: (c: Commitment) => string[],
   now: Date = new Date(),
+  subcategoryNames: (c: Commitment) => string[] = () => [],
 ): SheetLine[] {
   const lines: SheetLine[] = [];
   for (let d = from, n = 0; d <= to && n < 800; d = addDays(d, 1), n += 1) {
     for (const row of journalDay(commitments, blocks, d, now).rows) {
       if (row.type !== "block" || row.minutes < 0.5) continue;
-      lines.push({ key: row.block.id, day: d, start: row.start, end: row.end, minutes: row.minutes, commitment: row.commitment, categories: categoryNames(row.commitment), tags: tagNames(row.commitment) });
+      lines.push({ key: row.block.id, day: d, start: row.start, end: row.end, minutes: row.minutes, commitment: row.commitment, categories: categoryNames(row.commitment), subcategories: subcategoryNames(row.commitment), tags: tagNames(row.commitment) });
     }
   }
   return lines;
 }
 
-export type SheetArrange = "category" | "tag" | "day";
+export type SheetLabel = "category" | "subcategory" | "tag";
+export type SheetArrange = SheetLabel | "day";
 /** The one category or tag a report was narrowed to. */
 export interface SheetFocus {
-  kind: "category" | "tag";
+  kind: SheetLabel;
   name: string;
 }
 
@@ -278,7 +281,7 @@ export function groupSheet(lines: SheetLine[], arrange: SheetArrange, focus: She
     group.lines.push({ line, minutes });
     groups.set(label, group);
   };
-  const labelsOf = (line: SheetLine, kind: "category" | "tag") => (kind === "category" ? line.categories : line.tags);
+  const labelsOf = (line: SheetLine, kind: SheetLabel) => (kind === "category" ? line.categories : kind === "subcategory" ? line.subcategories : line.tags);
   /** The part of a line that belongs to the focus, or all of it when there is none. */
   const focusShare = (line: SheetLine) => (focus ? line.minutes / Math.max(1, labelsOf(line, focus.kind).length) : line.minutes);
 
@@ -293,10 +296,10 @@ export function groupSheet(lines: SheetLine[], arrange: SheetArrange, focus: She
       continue;
     }
     const own = labelsOf(line, arrange);
-    const labels = own.length > 0 ? own : [arrange === "category" ? "No category" : "No tag"];
+    const labels = own.length > 0 ? own : [`No ${arrange}`];
     // Under a focus of the other kind, only the focus's share of the line is divided.
     for (const label of labels) put(label, line, focusShare(line) / labels.length);
   }
-  const none = (label: string) => label === "No category" || label === "No tag";
+  const none = (label: string) => label === "No category" || label === "No subcategory" || label === "No tag";
   return [...groups.values()].sort((a, b) => (none(a.label) ? 1 : none(b.label) ? -1 : a.label.localeCompare(b.label)));
 }

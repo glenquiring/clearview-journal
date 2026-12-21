@@ -532,3 +532,7 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 .time-edit { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--accent); border-radius: 10px; }
 .time-edit-actions { display: flex; gap: 8px; }
 .time-add-title { margin: 8px 0 0; font-size: 13px; font-weight: 700; }
+
+/* Subcategories (Settings) */
+#subcategories-h { background: var(--area-violet); color: var(--on-primary); }
+.quick select { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 10px; max-width: 40%; }

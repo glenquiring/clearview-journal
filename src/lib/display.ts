@@ -30,7 +30,7 @@ export function useDisplay() {
       },
       /** "Work · Person · Place · extra · #tag" */
       meta: (c: Commitment, extra: string[] = []) =>
-        [areaName(c), c.person, c.location, ...extra, ...tagsOf(c).map((t) => (t.kind === "category" ? t.name : `#${t.name}`))].filter(Boolean).join(" · "),
+        [areaName(c), c.person, c.location, ...extra, ...tagsOf(c).map((t) => (t.kind === "tag" ? `#${t.name}` : t.name))].filter(Boolean).join(" · "),
     };
   }, [areas, tags, links]);
 }

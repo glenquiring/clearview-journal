@@ -9,7 +9,7 @@ import { useNow } from "../lib/now";
 import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, CategoryRow, TimeRow, timeReport } from "../lib/reports";
 import Timesheet from "../components/Timesheet";
 import { useLedger } from "../lib/store";
-import { Commitment, ExpenseLine, STATUS_LABELS } from "../lib/types";
+import { Commitment, ExpenseLine, KIND_WORDS, LABEL_KINDS, STATUS_LABELS } from "../lib/types";
 
 const PRESETS: Preset[] = ["today", "this_week", "last_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
 
@@ -31,7 +31,8 @@ export default function ReportsView() {
 
   const lookups = useMemo(() => {
     const areaById = new Map(areas.map((a) => [a.id, a.name]));
-    const tagById = new Map(tags.filter((t) => t.kind !== "category").map((t) => [t.id, t.name]));
+    const tagById = new Map(tags.filter((t) => t.kind === "tag").map((t) => [t.id, t.name]));
+    const subById = new Map(tags.filter((t) => t.kind === "subcategory").map((t) => [t.id, t.name]));
     const categoryById = new Map(tags.filter((t) => t.kind === "category").map((t) => [t.id, t.name]));
     const tagIdsOf = new Map<string, string[]>();
     for (const l of links) tagIdsOf.set(l.commitment_id, [...(tagIdsOf.get(l.commitment_id) ?? []), l.tag_id]);
@@ -39,6 +40,7 @@ export default function ReportsView() {
       areaName: (c: Commitment) => (c.area_id && areaById.get(c.area_id)) || "",
       tagNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => tagById.get(id)).filter((n): n is string => Boolean(n)),
       categoryNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => categoryById.get(id)).filter((n): n is string => Boolean(n)),
+      subcategoryNames: (c: Commitment) => (tagIdsOf.get(c.id) ?? []).map((id) => subById.get(id)).filter((n): n is string => Boolean(n)),
       hasTag: (c: Commitment, id: string) => (tagIdsOf.get(c.id) ?? []).includes(id),
       lineArea: (l: ExpenseLine) => (l.area_id && areaById.get(l.area_id)) || "No area",
     };
@@ -47,6 +49,14 @@ export default function ReportsView() {
   const time = useMemo(
     () => timeReport(visible, blocks, { from: range.from, to: range.to }, filters, lookups, now),
     [visible, blocks, range.from, range.to, filters, lookups, now]);
+  // The same time, counted by subcategory instead of category.
+  const subcategoryRows = useMemo(
+    () =>
+      timeReport(visible, blocks, { from: range.from, to: range.to }, filters, { ...lookups, categoryNames: lookups.subcategoryNames }, now).byCategory.map((r) =>
+        r.label === "No category" ? { ...r, label: "No subcategory" } : r,
+      ),
+    [visible, blocks, range.from, range.to, filters, lookups, now],
+  );
   const tasks = taskReport(visible, range, filters, lookups, today);
   const lines = expensesInRange(expenses, range, filters);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
@@ -108,13 +118,13 @@ export default function ReportsView() {
             </select>
           </label>
           <label className="field half">
-            <span>Category or tag</span>
+            <span>Category, subcategory or tag</span>
             <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
               <option value="">All</option>
-              {(["category", "tag"] as const).map((kind) => {
+              {LABEL_KINDS.map((kind) => {
                 const group = tags.filter((t) => t.kind === kind);
                 return group.length === 0 ? null : (
-                  <optgroup key={kind} label={kind === "category" ? "Categories" : "Tags"}>
+                  <optgroup key={kind} label={KIND_WORDS[kind].title}>
                     {group.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -147,6 +157,7 @@ export default function ReportsView() {
           to={range.to}
           categoryNames={lookups.categoryNames}
           tagNames={lookups.tagNames}
+          subcategoryNames={lookups.subcategoryNames}
           focus={sheetFocus}
           areaNote={(areaId && areas.find((a) => a.id === areaId)?.name) || ""}
           now={now}
@@ -176,6 +187,7 @@ export default function ReportsView() {
             </div>
             <TimeTable title="By area" rows={time.byArea} />
             <CategoryTable rows={time.byCategory} />
+            <CategoryTable rows={subcategoryRows} title="By subcategory" column="Subcategory" />
             <TimeTable title="By tag" rows={time.byTag} note="An entry with several tags is counted under each." />
             <TimeTable title="By person" rows={time.byPerson} />
             {detailed && time.entries.length > 0 && (
@@ -291,16 +303,17 @@ export default function ReportsView() {
   );
 }
 
-function CategoryTable({ rows }: { rows: CategoryRow[] }) {
+function CategoryTable({ rows, title = "By category", column = "Category" }: { rows: CategoryRow[]; title?: string; column?: string }) {
   const total = rows.reduce((sum, r) => sum + r.allocatedMinutes, 0);
-  if (total === 0) return null;
+  // A table that is all "none" says nothing: leave it out until a label is in use.
+  if (total === 0 || rows.every((r) => r.label.startsWith("No "))) return null;
   return (
     <>
-      <h3>By category</h3>
+      <h3>{title}</h3>
       <table className="report-table">
         <thead>
           <tr>
-            <th scope="col">Category</th>
+            <th scope="col">{column}</th>
             <th scope="col" className="num">Touched</th>
             <th scope="col" className="num">Allocated</th>
             <th scope="col" className="num">Share</th>

@@ -119,7 +119,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "The area buttons at the top of Today also control which areas show here.",
       ] },
       { heading: "Narrowing the list", items: [
-        "“Category or tag” shows only the tasks carrying the one you choose.",
+        "“Category, subcategory or tag” shows only the tasks carrying the one you choose.",
         "“Added by” appears once an assistant such as Claude Duet has added tasks. Choose it to review what it added, or “Me, in the app” to see only your own.",
         "A task an assistant added says so under its title.",
       ] },
@@ -157,19 +157,19 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Choosing what to see", items: [
         "Pick Today, This week, This month, Last month, This year, Fiscal year (July to June), or Custom dates.",
-        "Narrow by area, or by one category or tag.",
+        "Narrow by area, or by one category, subcategory or tag.",
         "Summary shows totals. Detailed adds the entries and expense lines behind them.",
       ] },
       { heading: "Time", items: [
         "Planned is what you scheduled. Actual is what you recorded. Difference is actual minus planned.",
-        "The same time is broken out by area, by category, by tag and by person.",
+        "The same time is broken out by area, by category, by subcategory, by tag and by person.",
         "By category counts actual time two ways. Touched is the full length of every entry carrying the category. Allocated splits each entry evenly across its categories, so the column adds up to the total; Share is each category's part of it.",
       ] },
       { heading: "Tasks", items: ["Tasks created and completed in the period, the completion rate, and how many are open and overdue right now."] },
       { heading: "Expenses", items: ["Totals by category, by area and by status for the period."] },
       { heading: "Timesheet for a supervisor", items: [
         "Choose the Timesheet layout for one page listing your logged time: the date, the time of day, what it was, and the hours.",
-        "Sort and subtotal by Category, by Day, or by Tag. Each group shows its subtotal, and the list ends with total hours.",
+        "Sort and subtotal by Category, Subcategory, Day or Tag. Each group shows its subtotal, and the list ends with total hours.",
         "To report on one category alone, choose it under “Category or tag”. Only that category is reported, and an entry that also served other categories counts its share.",
         "Calls and visits print by kind, without the person's name, unless you tick “Show who each call or visit was with”. Notes are never printed.",
         "Fill in your name, title, organization and who it is prepared for; they are remembered on this device. Narrow to the Work area so personal time is left out.",
@@ -259,6 +259,11 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "A category says what an entry's time serves, such as a lever, a campaign or a special project. An entry can carry several.",
         "Add one in the box under the list. Rename it by typing over its name. The trash button deletes it; its entries stay.",
       ] },
+      { heading: "Subcategories", items: [
+        "A subcategory divides one area into its kinds of work, such as Major gifts or Scholarships inside Work. An entry can carry several.",
+        "Each belongs to an area, chosen when you add it and changeable in its row. It is offered only on entries in that area.",
+        "Tasks, Reports and the Timesheet can each be narrowed to one subcategory, the same way as a category.",
+      ] },
       { heading: "Tags", items: [
         "A tag says what kind of activity it was, such as donor contact or writing. An entry can carry several.",
         "Add, rename and delete tags the same way as categories.",
@@ -288,7 +293,8 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Time log: time already spent, recorded after the fact.",
       ] },
       { heading: "Details", items: [
-        "Every entry belongs to one area and can carry several categories, several tags, and notes.",
+        "Every entry belongs to one area and can carry several categories, subcategories and tags, and notes.",
+        "Subcategories are the kinds of work inside the entry's area. Their dropdown appears when the area has any, and changes with the area.",
         "Categories say what the time serves; tags say what kind of activity it was. Each is a dropdown: open it, tick as many as apply, and press Done. Type in its find box to narrow the list or to create a new one.",
         "Repeats: a new entry can repeat daily, on weekdays, weekly, every 2 weeks, monthly, every 3 months or yearly, with an optional end date.",
         "Each repeat is an ordinary entry. Changing one changes only that one. “Stop repeating” removes the untouched future ones.",
@@ -361,6 +367,7 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I print or save a report?", answer: "Open Reports, choose the dates, press Print, and pick “Save as PDF” to keep a copy.", topic: "reports" },
   { question: "How do I add visit notes after seeing a donor?", answer: "Speak it in, Visit notes, pick the visit, describe what happened, and save the draft.", topic: "capture" },
   { question: "How do I add or delete a category or tag?", answer: "Settings, then Categories or Tags. Type a name in the box and press Add; the trash button deletes one. You can also create either while adding an entry.", topic: "settings" },
+  { question: "How do I add subcategories for Work?", answer: "Settings, Subcategories. Type the name, choose the area it belongs to, and press Add. It then appears as a dropdown on entries in that area.", topic: "settings" },
   { question: "How do I see time by category?", answer: "Reports, choose the dates, and look at “By category” under Time. It shows touched and allocated time and each category's share.", topic: "reports" },
   { question: "How do I change the colors?", answer: "Settings, Color theme. Or press Ctrl + K and type “theme” and a name.", topic: "settings" },
   { question: "How do I use the journal on my phone like an app?", answer: "Open it in the phone's browser, open the browser menu, and choose “Add to Home screen” or “Install”.", topic: "today" },

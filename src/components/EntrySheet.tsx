@@ -5,6 +5,7 @@ import { CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "l
 import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
 import { fmtMoney, sumCents } from "../lib/expenses";
+import { labelsForArea } from "../lib/labels";
 import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
@@ -101,6 +102,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   // The entry was deleted (here or on another device) while the sheet was open.
   if (target.mode === "edit" && !existing) return null;
 
+  const hasSubcategories = ledger.tags.some((t) => t.kind === "subcategory" && (!t.area_id || t.area_id === (areaId || null)));
   const timed = kind === "appointment" || (kind === "log" && (!existing || Boolean(single)));
   const isRunningHere = actual.some((b) => b.ends_at === null);
 
@@ -117,7 +119,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       due_date: kind === "milestone" ? date : kind === "task" ? dueDate || null : null,
       priority_flag: kind === "task" ? flag || null : null,
       delegated_to: delegatedTo,
-      tag_ids: tagIds,
+      tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null),
       ...(kind === "log" ? { contact_type: contactType || null, outcome: contactType && outcome ? outcome : null } : {}),
     };
     if (kind === "milestone" && !date) return setFormError("Pick the milestone's date.");
@@ -386,6 +388,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
 
           <div className="field-row">
             <TagPicker kind="category" value={tagIds} onChange={setTagIds} />
+            {hasSubcategories && <TagPicker kind="subcategory" areaId={areaId || null} value={tagIds} onChange={setTagIds} />}
             <TagPicker value={tagIds} onChange={setTagIds} />
           </div>
 

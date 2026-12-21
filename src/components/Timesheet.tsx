@@ -27,6 +27,7 @@ function loadHeading(): Heading {
 
 const ARRANGE: { value: SheetArrange; label: string }[] = [
   { value: "category", label: "Category" },
+  { value: "subcategory", label: "Subcategory" },
   { value: "day", label: "Day" },
   { value: "tag", label: "Tag" },
 ];
@@ -39,20 +40,24 @@ interface Props {
   to: string;
   categoryNames: (c: Commitment) => string[];
   tagNames: (c: Commitment) => string[];
-  /** The one category or tag being reported on, if the report was narrowed to one. */
+  subcategoryNames: (c: Commitment) => string[];
+  /** The one category, subcategory or tag being reported on, if the report was narrowed to one. */
   focus: SheetFocus | null;
   areaNote: string;
   now: Date;
 }
 
-export default function Timesheet({ commitments, blocks, from, to, categoryNames, tagNames, focus, areaNote, now }: Props) {
+export default function Timesheet({ commitments, blocks, from, to, categoryNames, tagNames, subcategoryNames, focus, areaNote, now }: Props) {
   const [heading, setHeading] = useState<Heading>(loadHeading);
   const [arrange, setArrange] = useState<SheetArrange>("category");
   const [decimal, setDecimal] = useState(true);
   const [showNames, setShowNames] = useState(false);
   const [notes, setNotes] = useState("");
 
-  const lines = useMemo(() => sheetLines(commitments, blocks, from, to, categoryNames, tagNames, now), [commitments, blocks, from, to, categoryNames, tagNames, now]);
+  const lines = useMemo(
+    () => sheetLines(commitments, blocks, from, to, categoryNames, tagNames, now, subcategoryNames),
+    [commitments, blocks, from, to, categoryNames, tagNames, now, subcategoryNames],
+  );
   const groups = useMemo(() => groupSheet(lines, arrange, focus), [lines, arrange, focus]);
   const total = groups.reduce((sum, g) => sum + g.minutes, 0);
 
@@ -97,13 +102,16 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
   };
   // Only the category (or tag) being reported on is shown; otherwise all the entry carries.
   const categoriesOf = (line: SheetLine) => (focus?.kind === "category" ? focus.name : [...line.categories].sort().join(", "));
+  const subcategoriesOf = (line: SheetLine) => (focus?.kind === "subcategory" ? focus.name : [...line.subcategories].sort().join(", "));
   const tagsOf = (line: SheetLine) => (focus?.kind === "tag" ? focus.name : [...line.tags].sort().join(", "));
 
   const byDay = arrange === "day";
   const showCategory = arrange !== "category" && !(focus?.kind === "category");
   const showTags = arrange !== "tag" && !(focus?.kind === "tag");
-  const columns = 3 + (byDay ? 0 : 1) + (showCategory ? 1 : 0) + (showTags ? 1 : 0);
-  const subject = focus ? `${focus.kind === "category" ? "Category" : "Tag"}: ${focus.name}` : "";
+  // Subcategories get a column only when some entry on the page has one.
+  const showSub = arrange !== "subcategory" && !(focus?.kind === "subcategory") && lines.some((l) => l.subcategories.length > 0);
+  const columns = 3 + (byDay ? 0 : 1) + (showCategory ? 1 : 0) + (showSub ? 1 : 0) + (showTags ? 1 : 0);
+  const subject = focus ? `${focus.kind.charAt(0).toUpperCase()}${focus.kind.slice(1)}: ${focus.name}` : "";
   const shared = groups.some((g) => g.lines.some((l) => Math.abs(l.minutes - l.line.minutes) > 0.01));
 
   return (
@@ -111,7 +119,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
       <div className="no-print controls">
         <div className="field">
           <span id="ts-arrange">Sort and subtotal by</span>
-          <div className="segmented block three" role="group" aria-labelledby="ts-arrange">
+          <div className="segmented block" role="group" aria-labelledby="ts-arrange">
             {ARRANGE.map((a) => (
               <button key={a.value} type="button" className={arrange === a.value ? "seg on" : "seg"} aria-pressed={arrange === a.value} onClick={() => setArrange(a.value)}>
                 {a.label}
@@ -121,8 +129,8 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
         </div>
         <p className="muted small note">
           {focus
-            ? `Reporting on ${focus.name} only. Choose “All” under “Category or tag” above to report on everything.`
-            : "To report on one category or tag alone, choose it under “Category or tag” above."}
+            ? `Reporting on ${focus.name} only. Choose “All” under “Category, subcategory or tag” above to report on everything.`
+            : "To report on one category, subcategory or tag alone, choose it under “Category, subcategory or tag” above."}
         </p>
         <div className="field-row">
           <label className="field grow">
@@ -188,6 +196,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                   <th scope="col" className="ts-time">Time</th>
                   <th scope="col" className="ts-label">Description</th>
                   {showCategory && <th scope="col" className="ts-label">Category</th>}
+                  {showSub && <th scope="col" className="ts-label">Subcategory</th>}
                   {showTags && <th scope="col" className="ts-label">Tags</th>}
                   <th scope="col">Hours</th>
                 </tr>
@@ -208,6 +217,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                       </td>
                       <td className="ts-label">{describe(line.commitment)}</td>
                       {showCategory && <td className="ts-label">{categoriesOf(line)}</td>}
+                      {showSub && <td className="ts-label">{subcategoriesOf(line)}</td>}
                       {showTags && <td className="ts-label">{tagsOf(line)}</td>}
                       <td>{hours(minutes)}</td>
                     </tr>
@@ -256,7 +266,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
 
         {shared && (
           <p className="ts-fine">
-            Where an entry served more than one {focus ? focus.kind : arrange === "tag" ? "tag" : "category"}, its time is divided evenly between them, so the hours shown can be
+            Where an entry served more than one {focus ? focus.kind : arrange === "day" ? "category" : arrange}, its time is divided evenly between them, so the hours shown can be
             less than the clock time.
           </p>
         )}

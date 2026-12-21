@@ -213,6 +213,8 @@ Deployment: run `006_categories.sql` and `007_contacts_documents.sql` before thi
 | `journal_tasks(which)` | Read tasks: `open`, `overdue`, `due_soon`, `done_recently`, `all` |
 | `journal_summary()` | Counts and hours for a morning brief |
 
+**Subcategories** (`009_subcategories.sql`) are a third kind of label in `tags` (`kind = 'subcategory'`), each tied to one area and offered only on entries in it. Run 009 before 008.
+
 Entries added this way carry `source` (for example `duet`) and show "added by Duet" in the app; Tasks has an "Added by" filter.
 
 ## Not yet built

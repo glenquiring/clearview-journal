@@ -10,6 +10,7 @@
 --
 -- They are for the database owner's connection only. Sign-ins through the app
 -- (and anyone without a sign-in) cannot call them. Additive.
+-- Run after 009_subcategories.sql: the functions read tags.area_id.
 
 alter table public.commitments
   add column source text check (source is null or length(source) between 1 and 40);
@@ -45,6 +46,8 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'areas', (select coalesce(jsonb_agg(a.name order by a.sort_order), '[]') from public.areas a where a.user_id = public.journal_owner()),
     'categories', (select coalesce(jsonb_agg(t.name order by t.name), '[]') from public.tags t where t.user_id = public.journal_owner() and t.kind = 'category'),
+    'subcategories', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'area', a.name) order by a.sort_order, t.name), '[]')
+                      from public.tags t left join public.areas a on a.id = t.area_id where t.user_id = public.journal_owner() and t.kind = 'subcategory'),
     'tags', (select coalesce(jsonb_agg(t.name order by t.name), '[]') from public.tags t where t.user_id = public.journal_owner() and t.kind = 'tag'),
     'priorities', jsonb_build_array('executive_directive', 'hard_deadline', 'strategic_investment', 'annual_plan', 'delegated'),
     'contact_types', jsonb_build_array('call', 'visit', 'meeting', 'meal'),
@@ -62,7 +65,8 @@ $$;
 --   priority    one of journal_lists().priorities, or null.
 --   delegated_to, person, notes: text or null.
 --   area        an area name; defaults to the owner's first area when adding.
---   categories, tags: arrays of names. They replace the entry's categories or tags.
+--   categories, subcategories, tags: arrays of names. Each replaces the entry's own of that kind.
+--               A subcategory must belong to the entry's area.
 --   done        true or false.
 -- When updating, only the keys present in the item change; the rest is kept.
 -- Returns counts, and for each item that could not be saved, why.
@@ -72,7 +76,7 @@ declare
   owner uuid := public.journal_owner();
   item jsonb; ext text; uid text; row public.commitments%rowtype; is_new boolean;
   new_kind text; new_title text; new_due date; new_flag text; new_area uuid; new_done boolean;
-  cat record; tg record; problem text;
+  cat record; sub record; tg record; problem text; wrong text;
   added integer := 0; updated integer := 0; adopted integer := 0;
   errors jsonb := '[]'; unknown_names jsonb := '[]';
 begin
@@ -125,9 +129,12 @@ begin
       end if;
 
       select * into cat from public.journal_match_tags(owner, item->'categories', 'category');
+      select * into sub from public.journal_match_tags(owner, item->'subcategories', 'subcategory');
       select * into tg from public.journal_match_tags(owner, item->'tags', 'tag');
-      if cardinality(cat.unknown) > 0 or cardinality(tg.unknown) > 0 then
-        unknown_names := unknown_names || jsonb_build_object('id', ext, 'categories', to_jsonb(cat.unknown), 'tags', to_jsonb(tg.unknown));
+      select t.name into wrong from public.tags t where t.id = any(sub.ids) and t.area_id is not null and t.area_id is distinct from new_area limit 1;
+      if wrong is not null then raise exception 'subcategory % belongs to a different area than this entry', wrong; end if;
+      if cardinality(cat.unknown) > 0 or cardinality(sub.unknown) > 0 or cardinality(tg.unknown) > 0 then
+        unknown_names := unknown_names || jsonb_build_object('id', ext, 'categories', to_jsonb(cat.unknown), 'subcategories', to_jsonb(sub.unknown), 'tags', to_jsonb(tg.unknown));
       end if;
 
       new_done := case when item ? 'done' then coalesce((item->>'done')::boolean, false) else coalesce(row.done, false) end;
@@ -157,6 +164,10 @@ begin
         delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'category';
         insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(cat.ids) x on conflict do nothing;
       end if;
+      if item ? 'subcategories' and cardinality(sub.unknown) = 0 then
+        delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'subcategory';
+        insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(sub.ids) x on conflict do nothing;
+      end if;
       if item ? 'tags' and cardinality(tg.unknown) = 0 then
         delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'tag';
         insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(tg.ids) x on conflict do nothing;
@@ -178,7 +189,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   owner uuid := public.journal_owner();
   item jsonb; ext text; uid text; row public.commitments%rowtype; is_new boolean;
-  t_start timestamptz; t_end timestamptz; new_area uuid; cat record; tg record;
+  t_start timestamptz; t_end timestamptz; new_area uuid; cat record; sub record; tg record; wrong text;
   added integer := 0; updated integer := 0; errors jsonb := '[]'; unknown_names jsonb := '[]';
 begin
   if items is null or jsonb_typeof(items) <> 'array' then raise exception 'journal_log_time: items must be a JSON array'; end if;
@@ -203,9 +214,12 @@ begin
         select a.id into new_area from public.areas a where a.user_id = owner order by a.sort_order, a.created_at limit 1;
       end if;
       select * into cat from public.journal_match_tags(owner, item->'categories', 'category');
+      select * into sub from public.journal_match_tags(owner, item->'subcategories', 'subcategory');
       select * into tg from public.journal_match_tags(owner, item->'tags', 'tag');
-      if cardinality(cat.unknown) > 0 or cardinality(tg.unknown) > 0 then
-        unknown_names := unknown_names || jsonb_build_object('id', ext, 'categories', to_jsonb(cat.unknown), 'tags', to_jsonb(tg.unknown));
+      select t.name into wrong from public.tags t where t.id = any(sub.ids) and t.area_id is not null and t.area_id is distinct from new_area limit 1;
+      if wrong is not null then raise exception 'subcategory % belongs to a different area than this entry', wrong; end if;
+      if cardinality(cat.unknown) > 0 or cardinality(sub.unknown) > 0 or cardinality(tg.unknown) > 0 then
+        unknown_names := unknown_names || jsonb_build_object('id', ext, 'categories', to_jsonb(cat.unknown), 'subcategories', to_jsonb(sub.unknown), 'tags', to_jsonb(tg.unknown));
       end if;
 
       select * into row from public.commitments c where c.user_id = owner and c.external_uid = uid;
@@ -233,6 +247,10 @@ begin
         delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'category';
         insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(cat.ids) x on conflict do nothing;
       end if;
+      if (is_new or item ? 'subcategories') and cardinality(sub.unknown) = 0 then
+        delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'subcategory';
+        insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(sub.ids) x on conflict do nothing;
+      end if;
       if (is_new or item ? 'tags') and cardinality(tg.unknown) = 0 then
         delete from public.commitment_tags ct using public.tags t where ct.commitment_id = row.id and ct.tag_id = t.id and t.kind = 'tag';
         insert into public.commitment_tags (user_id, commitment_id, tag_id) select owner, row.id, x from unnest(tg.ids) x on conflict do nothing;
@@ -248,12 +266,13 @@ end $$;
 -- which: 'open' (default), 'overdue', 'due_soon' (next 7 days), 'done_recently' (last 7 days), 'all'.
 create or replace function public.journal_tasks(which text default 'open', tz text default 'America/Los_Angeles', max_rows integer default 200)
 returns table (entry_id uuid, id text, source text, kind text, title text, due_date date, priority text, done boolean, done_at timestamptz,
-               area text, categories text[], tags text[], person text, delegated_to text, notes text, updated_at timestamptz)
+               area text, categories text[], subcategories text[], tags text[], person text, delegated_to text, notes text, updated_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   with today as (select (now() at time zone tz)::date as d)
   select c.id, case when c.source is not null and c.external_uid like c.source || ':%' then substr(c.external_uid, length(c.source) + 2) end,
          c.source, c.kind, c.title, c.due_date, c.priority_flag, c.done, c.done_at, a.name,
          coalesce((select array_agg(t.name order by t.name) from public.commitment_tags ct join public.tags t on t.id = ct.tag_id where ct.commitment_id = c.id and t.kind = 'category'), '{}'),
+         coalesce((select array_agg(t.name order by t.name) from public.commitment_tags ct join public.tags t on t.id = ct.tag_id where ct.commitment_id = c.id and t.kind = 'subcategory'), '{}'),
          coalesce((select array_agg(t.name order by t.name) from public.commitment_tags ct join public.tags t on t.id = ct.tag_id where ct.commitment_id = c.id and t.kind = 'tag'), '{}'),
          c.person, c.delegated_to, c.notes, c.updated_at
   from public.commitments c left join public.areas a on a.id = c.area_id, today

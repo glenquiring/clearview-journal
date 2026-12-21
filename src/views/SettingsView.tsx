@@ -7,7 +7,7 @@ import { AREA_COLORS, areaVar, THEME_NAMES, THEMES } from "../lib/themes";
 import { backupFileName, countRows, downloadJson, exportBackup, parseBackup, restoreBackup } from "../lib/backup";
 import { fmtRate, parsePositive } from "../lib/expenses";
 import { tagUsage } from "../lib/ledger";
-import { Area, AreaColor, ExpenseCategory, Tag, TagKind } from "../lib/types";
+import { Area, AreaColor, ExpenseCategory, KIND_WORDS, Tag, TagKind } from "../lib/types";
 
 const COLOR_LABELS: Record<AreaColor, string> = {
   primary: "Main",
@@ -154,6 +154,10 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
         note="A category says what an entry's time serves, such as a lever, a campaign or a special project. An entry can carry several. Deleting one removes it from its entries; the entries stay."
       />
       <TagSection
+        kind="subcategory"
+        note="A subcategory divides one area into its kinds of work, such as the parts of your job inside Work. It is offered only on entries in its area, and an entry can carry several. Every list and report can be narrowed to one."
+      />
+      <TagSection
         kind="tag"
         note="A tag says what kind of activity it was, such as donor contact or writing. An entry can carry several. Deleting one removes it from its entries; the entries stay."
       />
@@ -272,21 +276,23 @@ function AreaRow({ area }: { area: Area }) {
 function TagSection({ kind, note }: { kind: TagKind; note: string }) {
   const ledger = useLedger();
   const [name, setName] = useState("");
+  const [areaId, setAreaId] = useState(ledger.areas[0]?.id ?? "");
   const list = ledger.tags.filter((t) => t.kind === kind);
   const usage = tagUsage(ledger.links);
-  const title = kind === "category" ? "Categories" : "Tags";
-  const one = kind === "category" ? "category" : "tag";
+  const { title, one } = KIND_WORDS[kind];
+  const headingId = `${kind === "category" ? "categories" : kind === "subcategory" ? "subcategories" : "tags"}-h`;
   const taken = ledger.tags.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
+  const colors: Record<TagKind, AreaColor> = { category: "primary", subcategory: "violet", tag: "sky" };
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || taken) return;
-    if (await ledger.addTag(name, kind === "category" ? "primary" : "sky", kind)) setName("");
+    if (await ledger.addTag(name, colors[kind], kind, areaId || null)) setName("");
   };
 
   return (
-    <section aria-labelledby={kind === "category" ? "categories-h" : "tags-h"}>
-      <h2 id={kind === "category" ? "categories-h" : "tags-h"}>{title}</h2>
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
       <p className="muted">{note}</p>
       {list.length === 0 ? (
         <p className="empty">No {title.toLowerCase()} yet.</p>
@@ -299,13 +305,22 @@ function TagSection({ kind, note }: { kind: TagKind; note: string }) {
       )}
       <form className="quick gap-top" onSubmit={(e) => void add(e)}>
         <input type="text" aria-label={`New ${one} name`} placeholder={`Add a ${one}…`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        {kind === "subcategory" && (
+          <select aria-label="Area the new subcategory belongs to" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            {ledger.areas.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        )}
         <button className="btn primary" type="submit" disabled={!name.trim() || Boolean(taken)}>
           Add
         </button>
       </form>
       {taken && name.trim() !== "" && (
         <p className="muted small note" role="status">
-          “{taken.name}” is already a {taken.kind === "category" ? "category" : "tag"}.
+          “{taken.name}” is already a {KIND_WORDS[taken.kind].one}.
         </p>
       )}
     </section>
@@ -326,9 +341,19 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
   return (
     <li className="row area-row">
       <span className="dot big" style={{ background: areaVar(tag.color) }} aria-hidden="true" />
-      <input className="grow" type="text" aria-label={`Name of ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
+      <input className="grow" type="text" aria-label={`Name of ${KIND_WORDS[tag.kind].one} ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
       <span className="row-meta count">{uses}</span>
-      <select aria-label={`Color of ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} value={tag.color} onChange={(e) => void ledger.updateTag(tag.id, { color: e.target.value as AreaColor })}>
+      {tag.kind === "subcategory" && (
+        <select aria-label={`Area of subcategory ${tag.name}`} value={tag.area_id ?? ""} onChange={(e) => void ledger.updateTag(tag.id, { area_id: e.target.value || null })}>
+          <option value="">Any area</option>
+          {ledger.areas.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <select aria-label={`Color of ${KIND_WORDS[tag.kind].one} ${tag.name}`} value={tag.color} onChange={(e) => void ledger.updateTag(tag.id, { color: e.target.value as AreaColor })}>
         {AREA_COLORS.map((c) => (
           <option key={c} value={c}>
             {COLOR_LABELS[c]}
@@ -340,7 +365,7 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
           Confirm
         </button>
       ) : (
-        <button className="icon-btn" aria-label={`Delete ${tag.kind === "category" ? "category" : "tag"} ${tag.name}`} onClick={() => setConfirm(true)}>
+        <button className="icon-btn" aria-label={`Delete ${KIND_WORDS[tag.kind].one} ${tag.name}`} onClick={() => setConfirm(true)}>
           <Trash2 size={18} aria-hidden="true" />
         </button>
       )}
