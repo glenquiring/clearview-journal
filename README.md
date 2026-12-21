@@ -220,3 +220,26 @@ Entries added this way carry `source` (for example `duet`) and show "added by Du
 ## Not yet built
 
 Phase 4 (promises) is built and tested but not in this repository yet.
+
+## MCP server (Phase 1: read tasks)
+
+`supabase/functions/mcp` lets Claude read the journal's tasks after the owner signs in once. It has two
+read-only tools, `list_tasks` and `get_task`, and nothing else: no calendar, time, expenses, documents,
+adding, changing, deleting or restoring.
+
+- **Address:** `https://<project-ref>.supabase.co/functions/v1/mcp`
+- **Sign-in:** Supabase Auth's OAuth 2.1 server. The app's `/oauth/consent` page asks before an app connects,
+  and Settings → Connected apps lists and removes them.
+- **Database:** migration `010_mcp_server.sql`. Supabase has no narrow scopes, so a connected app's token
+  would carry the owner's full rights. A restrictive rule on every table refuses such tokens; the server
+  reads tasks through two functions only it may call. **Any table added later needs the same rule.**
+- **Log and limit:** each call's time, tool and result go to `mcp_calls` (never titles or notes). 60 calls a minute.
+
+Setting it up:
+
+1. Apply migration 010.
+2. Supabase dashboard → Authentication → OAuth Server: turn it on, set the authorization path to
+   `/oauth/consent`, and allow dynamic client registration. Check that the Site URL is the journal's address.
+3. Deploy the `mcp` function with JWT verification **off** (the function checks the token itself, so that a
+   request without one gets the 401 that tells Claude where to sign in).
+4. In Claude, add a custom connector with the address above and sign in when asked.

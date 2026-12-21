@@ -15,6 +15,8 @@ import { localDateStr } from "./lib/dates";
 import { LedgerProvider, useLedger } from "./lib/store";
 import { isConfigured, supabase } from "./lib/supabase";
 import LoginView from "./views/LoginView";
+import ConsentView from "./views/ConsentView";
+import { isConsentPath } from "./lib/connections";
 import CaptureView from "./views/CaptureView";
 import ExpensesView from "./views/ExpensesView";
 import ImportView from "./views/ImportView";
@@ -81,6 +83,8 @@ export default function App() {
   }
   if (session === undefined) return <main className="center-page muted">Loading…</main>;
   if (!session) return <LoginView />;
+  // An app such as Claude is asking to connect: show only the question, not the journal.
+  if (isConsentPath(window.location.pathname)) return <ConsentView email={session.user.email ?? ""} />;
   return (
     <LedgerProvider key={session.user.id}>
       <Shell email={session.user.email ?? ""} />

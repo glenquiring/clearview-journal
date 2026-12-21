@@ -536,3 +536,14 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 /* Subcategories (Settings) */
 #subcategories-h { background: var(--area-violet); color: var(--on-primary); }
 .quick select { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 10px; max-width: 40%; }
+
+/* Connecting an app: the question page and Settings → Connected apps */
+.consent { max-width: 460px; }
+.consent h1 { font-size: 22px; }
+.consent h2 { font-size: 14px; margin: 4px 0 0; }
+.consent ul { margin: 0; padding-left: 20px; }
+.consent li { margin: 2px 0; }
+.consent-warning { background: var(--warn-soft); color: var(--ink); border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.consent-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.app-row { flex-wrap: wrap; }
+.app-meta { display: block; }

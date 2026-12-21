@@ -1,5 +1,6 @@
 // Path: src/views/SettingsView.tsx   Change type: REPLACEMENT (Phase 5: backup and restore)
 import { ChevronLeft, Trash2 } from "lucide-react";
+import ConnectedApps from "../components/ConnectedApps";
 import { FormEvent, useState } from "react";
 import { useLedger } from "../lib/store";
 import { supabase } from "../lib/supabase";
@@ -211,6 +212,8 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
           </p>
         )}
       </section>
+
+      <ConnectedApps />
 
       <section aria-labelledby="account-h">
         <h2 id="account-h">Account</h2>
