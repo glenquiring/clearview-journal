@@ -120,3 +120,87 @@ export function nowTime(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(now.getHours())}:${pad(now.getMinutes() - (now.getMinutes() % 5))}`;
 }
+
+// ---------------------------------------------------------------
+// The timesheet report: one page for a supervisor
+// ---------------------------------------------------------------
+
+export interface TimesheetColumn {
+  key: string;
+  /** Two short lines, such as "Mon" / "21" or "Week of" / "Dec 20". */
+  top: string;
+  bottom: string;
+}
+
+export interface Timesheet {
+  columns: TimesheetColumn[];
+  byWeek: boolean;
+  rows: { label: string; minutes: number[]; total: number }[];
+  columnTotals: number[];
+  total: number;
+  daysWithTime: number;
+  entries: number;
+  /** How many contacts of each kind were logged. Counts only: no names. */
+  contacts: Partial<Record<NonNullable<Commitment["contact_type"]>, number>>;
+}
+
+/** The most days shown one column each; longer periods are shown by week. */
+export const MAX_DAY_COLUMNS = 14;
+
+/**
+ * Logged time for a period, categories down the side. Up to two weeks shows a
+ * column per day; longer shows a column per week (Sunday to Saturday, cut to
+ * the period). An entry with several categories is split evenly between them.
+ */
+export function timesheet(commitments: Commitment[], blocks: TimeBlock[], from: string, to: string, categoryNames: (c: Commitment) => string[], now: Date = new Date()): Timesheet {
+  const days: string[] = [];
+  for (let d = from; d <= to && days.length < 800; d = addDays(d, 1)) days.push(d);
+  const byWeek = days.length > MAX_DAY_COLUMNS;
+  const short = (d: string, options: Intl.DateTimeFormatOptions) => combine(d, "12:00").toLocaleDateString("en-US", options);
+  const sunday = (d: string) => addDays(d, -combine(d, "12:00").getDay());
+
+  const columns: TimesheetColumn[] = [];
+  const columnOf = new Map<string, number>();
+  for (const d of days) {
+    const key = byWeek ? sunday(d) : d;
+    if (!columns.some((c) => c.key === key)) {
+      const starts = key < from ? from : key;
+      columns.push(byWeek ? { key, top: "Week of", bottom: short(starts, { month: "short", day: "numeric" }) } : { key, top: short(d, { weekday: "short" }), bottom: short(d, { month: "numeric", day: "numeric" }) });
+    }
+    columnOf.set(d, columns.findIndex((c) => c.key === key));
+  }
+
+  const table = new Map<string, number[]>();
+  const contacts: Timesheet["contacts"] = {};
+  const counted = new Set<string>();
+  let daysWithTime = 0;
+  for (const d of days) {
+    const logged = journalDay(commitments, blocks, d, now).rows.filter((r): r is JournalRow => r.type === "block");
+    if (logged.some((r) => r.minutes > 0)) daysWithTime += 1;
+    for (const row of logged) {
+      if (counted.has(row.commitment.id)) continue;
+      counted.add(row.commitment.id);
+      const kind = row.commitment.contact_type;
+      if (kind) contacts[kind] = (contacts[kind] ?? 0) + 1;
+    }
+    for (const share of byCategory(logged, categoryNames)) {
+      const cells = table.get(share.label) ?? Array(columns.length).fill(0);
+      cells[columnOf.get(d) as number] += share.minutes;
+      table.set(share.label, cells);
+    }
+  }
+  const rows = [...table.entries()]
+    .map(([label, minutes]) => ({ label, minutes, total: minutes.reduce((a, b) => a + b, 0) }))
+    .filter((r) => r.total >= 0.5) // under half a minute would print as zero
+    .sort((a, b) => (a.label === "No category" ? 1 : b.label === "No category" ? -1 : a.label.localeCompare(b.label)));
+  const columnTotals = columns.map((_, i) => rows.reduce((sum, r) => sum + r.minutes[i], 0));
+  return { columns, byWeek, rows, columnTotals, total: columnTotals.reduce((a, b) => a + b, 0), daysWithTime, entries: counted.size, contacts };
+}
+
+/** Minutes as hours for a timesheet: "1.25" in decimal, or "1:15". Empty for zero. */
+export function sheetHours(minutes: number, decimal: boolean): string {
+  if (minutes <= 0) return "";
+  if (decimal) return (Math.round((minutes / 60) * 100) / 100).toFixed(2);
+  const whole = Math.round(minutes);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}

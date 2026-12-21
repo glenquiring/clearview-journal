@@ -57,3 +57,47 @@ describe("the journal day", () => {
     expect(spanEnding(D, "00:20", 60)).toEqual({ start: "00:00", end: "00:20" });
   });
 });
+
+import { sheetHours, timesheet } from "./journal";
+
+describe("the timesheet report", () => {
+  const visit: Commitment = { ...c("visit"), contact_type: "visit", person: "Someone" };
+  const call: Commitment = { ...c("calls"), contact_type: "call" };
+  const list = [call, visit, c("admin")];
+  const blocks = [
+    b("1", "calls", "2026-12-21", "09:00", "10:00"),
+    b("2", "calls", "2026-12-22", "09:00", "09:30"),   // the same call entry logged twice counts as one contact
+    b("3", "visit", "2026-12-22", "13:00", "14:30"),
+    b("4", "admin", "2026-12-23", "08:00", "08:45"),
+    b("5", "admin", "2027-01-04", "08:00", "10:00"),
+    b("6", "visit", "2026-12-24", "13:00", "14:00", "planned"),
+  ];
+
+  it("shows a column per day for up to two weeks", () => {
+    const sheet = timesheet(list, blocks, "2026-12-20", "2026-12-26", names);
+    expect(sheet.byWeek).toBe(false);
+    expect(sheet.columns.map((x) => `${x.top} ${x.bottom}`)).toEqual(["Sun 12/20", "Mon 12/21", "Tue 12/22", "Wed 12/23", "Thu 12/24", "Fri 12/25", "Sat 12/26"]);
+    expect(sheet.rows.map((r) => [r.label, r.total])).toEqual([["L3", 135], ["Meetings", 45], ["No category", 45]]);
+    expect(sheet.rows[0].minutes).toEqual([0, 30, 105, 0, 0, 0, 0]);
+    expect(sheet.columnTotals).toEqual([0, 60, 120, 45, 0, 0, 0]);
+    expect(sheet.total).toBe(225);
+    expect(sheet.daysWithTime).toBe(3);
+    expect(sheet.entries).toBe(3);
+    expect(sheet.contacts).toEqual({ call: 1, visit: 1 });
+  });
+  it("shows a column per week for longer periods, cut to the period", () => {
+    const sheet = timesheet(list, blocks, "2026-12-21", "2027-01-05", names);
+    expect(sheet.byWeek).toBe(true);
+    expect(sheet.columns.map((x) => `${x.top} ${x.bottom}`)).toEqual(["Week of Dec 21", "Week of Dec 27", "Week of Jan 3"]);
+    expect(sheet.columnTotals).toEqual([225, 0, 120]);
+    expect(sheet.rows.find((r) => r.label === "No category")?.minutes).toEqual([45, 0, 120]);
+  });
+  it("is empty when nothing was logged", () => {
+    const sheet = timesheet(list, [], "2026-12-20", "2026-12-26", names);
+    expect(sheet.rows).toEqual([]);
+    expect(sheet.total).toBe(0);
+  });
+  it("writes hours for a timesheet", () => {
+    expect([sheetHours(75, true), sheetHours(20, true), sheetHours(75, false), sheetHours(0, true)]).toEqual(["1.25", "0.33", "1:15", ""]);
+  });
+});

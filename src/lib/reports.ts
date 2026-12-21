@@ -6,11 +6,12 @@ import { addDays, isoToLocalDate, weekStart } from "./dates";
 import { blockMinutes } from "./ledger";
 import { Commitment, ExpenseLine, TimeBlock } from "./types";
 
-export type Preset = "today" | "this_week" | "this_month" | "last_month" | "this_year" | "fiscal_year" | "custom";
+export type Preset = "today" | "this_week" | "last_week" | "this_month" | "last_month" | "this_year" | "fiscal_year" | "custom";
 
 export const PRESET_LABELS: Record<Preset, string> = {
   today: "Today",
   this_week: "This week",
+  last_week: "Last week",
   this_month: "This month",
   last_month: "Last month",
   this_year: "This year",
@@ -35,6 +36,8 @@ export function presetRange(preset: Exclude<Preset, "custom">, today: string): D
       return { from: today, to: today };
     case "this_week":
       return { from: weekStart(today), to: addDays(weekStart(today), 6) };
+    case "last_week":
+      return { from: addDays(weekStart(today), -7), to: addDays(weekStart(today), -1) };
     case "this_month":
       return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(lastDay(y, m))}` };
     case "last_month": {

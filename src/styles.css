@@ -478,3 +478,36 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 #journal-share-h, #docs-h { background: var(--accent); color: var(--on-accent); }
 .timesheet tbody th, .timesheet tfoot th { background: var(--card); color: var(--ink); }
 .timesheet tfoot th { background: var(--bg); }
+
+/* ---------- Timesheet report ---------- */
+.ts-page { background: #fff; color: #111827; border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+.ts-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 3px solid #111827; padding-bottom: 10px; }
+.today .ts-title { margin: 0; padding: 0; background: none; color: #111827; font-size: 26px; letter-spacing: 0; display: block; }
+.ts-period { margin: 2px 0 0; font-size: 15px; }
+.ts-who { display: grid; text-align: right; font-size: 14px; }
+.ts-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ts-table th, .ts-table td { border: 1px solid #6b7280; padding: 6px 8px; text-align: right; color: #111827; background: #fff; }
+.ts-table thead th { background: #e5e7eb; font-weight: 700; line-height: 1.25; }
+.ts-table thead th span { display: block; font-weight: 400; }
+.ts-table .ts-label { text-align: left; min-width: 190px; font-weight: 600; }
+.ts-table tfoot th, .ts-table tfoot td { background: #f3f4f6; border-top: 2px solid #111827; }
+.ts-strong { font-weight: 700; }
+.ts-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14px; }
+.ts-facts div { display: flex; gap: 8px; }
+.ts-facts dt { color: #111827; }
+.ts-facts dd { margin: 0; font-weight: 700; }
+.ts-notes p { margin: 4px 0 0; white-space: pre-wrap; }
+.ts-fine { margin: 0; font-size: 12px; color: #1f2937; }
+.ts-sign { display: grid; grid-template-columns: 2fr 1fr 2fr 1fr; gap: 28px; margin-top: 26px; font-size: 13px; }
+.ts-sign span { display: block; border-bottom: 1px solid #111827; height: 30px; margin-bottom: 4px; }
+@media (max-width: 700px) { .ts-sign { grid-template-columns: 2fr 1fr; } .ts-page { padding: 12px; } }
+@media print {
+  .sheet-mode .day-head { display: none !important; }
+  .ts-page { border: 0; padding: 0; border-radius: 0; }
+  .ts .sheet-scroll { overflow: visible; }
+  .ts-table { font-size: 11px; }
+  .ts-table .ts-label { min-width: 0; }
+  .ts-table thead th { background: #e5e7eb !important; color: #111827 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ts-sign { break-inside: avoid; }
+}
+@media print { .today .ts-title { border-bottom: 0 !important; } }

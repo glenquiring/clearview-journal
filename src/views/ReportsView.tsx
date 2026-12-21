@@ -7,10 +7,11 @@ import { fmtDuration, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dat
 import { fmtMoney, sumCents, totalsBy } from "../lib/expenses";
 import { useNow } from "../lib/now";
 import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, CategoryRow, TimeRow, timeReport } from "../lib/reports";
+import Timesheet from "../components/Timesheet";
 import { useLedger } from "../lib/store";
 import { Commitment, ExpenseLine, STATUS_LABELS } from "../lib/types";
 
-const PRESETS: Preset[] = ["today", "this_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
+const PRESETS: Preset[] = ["today", "this_week", "last_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
 
 export default function ReportsView() {
   const ledger = useLedger();
@@ -22,6 +23,7 @@ export default function ReportsView() {
   const [areaId, setAreaId] = useState("");
   const [tagId, setTagId] = useState("");
   const [detailed, setDetailed] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
   const range = preset === "custom" ? custom : presetRange(preset, today);
   const valid = range.from !== "" && range.to !== "" && range.from <= range.to;
@@ -54,7 +56,7 @@ export default function ReportsView() {
   const filterNote = [areaId && areas.find((a) => a.id === areaId)?.name, tagId && tags.find((t) => t.id === tagId)?.name].filter(Boolean).join(" · ");
 
   return (
-    <div className="today report">
+    <div className={sheet ? "today report sheet-mode" : "today report"}>
       <header className="day-head">
         <div>
           <div className="eyebrow">
@@ -121,17 +123,32 @@ export default function ReportsView() {
             </select>
           </label>
         </div>
-        <div className="segmented two block" role="group" aria-label="Level of detail">
-          <button className={!detailed ? "seg on" : "seg"} aria-pressed={!detailed} onClick={() => setDetailed(false)}>
+        <div className="segmented block" role="group" aria-label="Layout">
+          <button className={!sheet && !detailed ? "seg on" : "seg"} aria-pressed={!sheet && !detailed} onClick={() => { setSheet(false); setDetailed(false); }}>
             Summary
           </button>
-          <button className={detailed ? "seg on" : "seg"} aria-pressed={detailed} onClick={() => setDetailed(true)}>
+          <button className={!sheet && detailed ? "seg on" : "seg"} aria-pressed={!sheet && detailed} onClick={() => { setSheet(false); setDetailed(true); }}>
             Detailed
+          </button>
+          <button className={sheet ? "seg on" : "seg"} aria-pressed={sheet} onClick={() => setSheet(true)}>
+            Timesheet
           </button>
         </div>
       </div>
 
-      {valid && (
+      {valid && sheet && (
+        <Timesheet
+          commitments={visible.filter((c) => (!areaId || c.area_id === areaId) && (!tagId || lookups.hasTag(c, tagId)))}
+          blocks={blocks}
+          from={range.from}
+          to={range.to}
+          categoryNames={lookups.categoryNames}
+          filterNote={filterNote}
+          now={now}
+        />
+      )}
+
+      {valid && !sheet && (
         <>
           <section aria-label="Time">
             <h2>Time</h2>
