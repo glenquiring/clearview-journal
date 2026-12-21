@@ -55,6 +55,9 @@ export default function ReportsView() {
   const byStatus = totalsBy(lines, (l) => (l.status ? STATUS_LABELS[l.status] : "Organization card"));
   const filterNote = [areaId && areas.find((a) => a.id === areaId)?.name, tagId && tags.find((t) => t.id === tagId)?.name].filter(Boolean).join(" · ");
 
+  const focusTag = tagId ? tags.find((t) => t.id === tagId) : undefined;
+  const sheetFocus = focusTag ? { kind: focusTag.kind, name: focusTag.name } : null;
+
   return (
     <div className={sheet ? "today report sheet-mode" : "today report"}>
       <header className="day-head">
@@ -138,13 +141,14 @@ export default function ReportsView() {
 
       {valid && sheet && (
         <Timesheet
-          commitments={visible.filter((c) => (!areaId || c.area_id === areaId) && (!tagId || lookups.hasTag(c, tagId)))}
+          commitments={visible.filter((c) => !areaId || c.area_id === areaId)}
           blocks={blocks}
           from={range.from}
           to={range.to}
           categoryNames={lookups.categoryNames}
           tagNames={lookups.tagNames}
-          filterNote={filterNote}
+          focus={sheetFocus}
+          areaNote={(areaId && areas.find((a) => a.id === areaId)?.name) || ""}
           now={now}
         />
       )}

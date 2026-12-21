@@ -512,3 +512,19 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 }
 @media print { .today .ts-title { border-bottom: 0 !important; } }
 .segmented.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Timesheet as a list */
+.ts-list th, .ts-list td { vertical-align: top; }
+.ts-list .ts-label { text-align: left; min-width: 0; font-weight: 400; }
+.ts-list thead .ts-label, .ts-list thead th { font-weight: 700; }
+.ts-list .ts-date, .ts-list .ts-time { text-align: left; white-space: nowrap; width: 1%; }
+.ts-list .ts-group th, .ts-list .ts-group td { background: #e5e7eb; font-weight: 700; border-top: 2px solid #111827; }
+.ts-list tfoot th { font-weight: 700; }
+.ts-subject { font-weight: 700; }
+@media (max-width: 560px) { .ts-list { font-size: 12px; } .ts-list th, .ts-list td { padding: 5px 5px; } .ts-list .ts-time { white-space: normal; } }
+@media print {
+  .ts-list .ts-group th, .ts-list .ts-group td { background: #e5e7eb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ts-list tbody { break-inside: auto; }
+  .ts-list tr { break-inside: avoid; }
+  .ts-list thead { display: table-header-group; }
+}

@@ -107,3 +107,42 @@ describe("the timesheet report", () => {
     expect([sheetHours(75, true), sheetHours(20, true), sheetHours(75, false), sheetHours(0, true)]).toEqual(["1.25", "0.33", "1:15", ""]);
   });
 });
+
+import { groupSheet, sheetLines } from "./journal";
+
+describe("the timesheet list", () => {
+  // calls: L3 + Meetings, tag donor-contact. visit: L3, tags donor-contact + stewardship. admin: nothing.
+  const tags: Record<string, string[]> = { calls: ["donor-contact"], visit: ["donor-contact", "stewardship"] };
+  const blocks = [
+    b("1", "calls", "2026-12-21", "09:00", "10:00"),
+    b("2", "visit", "2026-12-22", "13:00", "14:30"),
+    b("3", "admin", "2026-12-22", "08:00", "08:30"),
+    b("4", "visit", "2026-12-23", "13:00", "14:00", "planned"),
+    b("5", "admin", "2026-12-30", "08:00", "09:00"),
+  ];
+  const lines = sheetLines(commitments, blocks, "2026-12-20", "2026-12-26", names, (x) => tags[x.id] ?? []);
+  const shape = (groups: ReturnType<typeof groupSheet>) => groups.map((g) => [g.label, g.minutes, g.lines.map((l) => `${l.line.commitment.id} ${l.minutes}`)]);
+
+  it("lists logged time in the period, oldest first", () => {
+    expect(lines.map((l) => [l.day, l.commitment.id, l.minutes])).toEqual([["2026-12-21", "calls", 60], ["2026-12-22", "admin", 30], ["2026-12-22", "visit", 90]]);
+  });
+  it("groups by category, sharing a line between its categories", () => {
+    const groups = groupSheet(lines, "category", null);
+    expect(shape(groups)).toEqual([["L3", 120, ["calls 30", "visit 90"]], ["Meetings", 30, ["calls 30"]], ["No category", 30, ["admin 30"]]]);
+    expect(groups.reduce((sum, g) => sum + g.minutes, 0)).toBe(180);
+  });
+  it("groups by day with each line once, in full", () => {
+    expect(shape(groupSheet(lines, "day", null))).toEqual([["2026-12-21", 60, ["calls 60"]], ["2026-12-22", 120, ["admin 30", "visit 90"]]]);
+  });
+  it("groups by tag", () => {
+    expect(shape(groupSheet(lines, "tag", null))).toEqual([["donor-contact", 105, ["calls 60", "visit 45"]], ["stewardship", 45, ["visit 45"]], ["No tag", 30, ["admin 30"]]]);
+  });
+  it("reports only the one category it was narrowed to", () => {
+    const focus = { kind: "category" as const, name: "L3" };
+    expect(shape(groupSheet(lines, "category", focus))).toEqual([["L3", 120, ["calls 30", "visit 90"]]]);
+    expect(shape(groupSheet(lines, "day", focus))).toEqual([["2026-12-21", 30, ["calls 30"]], ["2026-12-22", 90, ["visit 90"]]]);
+    // By tag under a category focus: L3's share of each line, divided among the line's tags.
+    expect(shape(groupSheet(lines, "tag", focus))).toEqual([["donor-contact", 75, ["calls 30", "visit 45"]], ["stewardship", 45, ["visit 45"]]]);
+    expect(groupSheet(lines, "category", { kind: "category", name: "Meetings" }).map((g) => [g.label, g.minutes])).toEqual([["Meetings", 30]]);
+  });
+});

@@ -213,3 +213,90 @@ export function sheetHours(minutes: number, decimal: boolean): string {
   const whole = Math.round(minutes);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
+
+// ---------------------------------------------------------------
+// The timesheet as a list of entries, grouped and subtotaled
+// ---------------------------------------------------------------
+
+export interface SheetLine {
+  key: string;
+  day: string;
+  start: Date;
+  end: Date;
+  minutes: number;
+  commitment: Commitment;
+  categories: string[];
+  tags: string[];
+}
+
+/** Every stretch of logged time in the period, oldest first. */
+export function sheetLines(
+  commitments: Commitment[],
+  blocks: TimeBlock[],
+  from: string,
+  to: string,
+  categoryNames: (c: Commitment) => string[],
+  tagNames: (c: Commitment) => string[],
+  now: Date = new Date(),
+): SheetLine[] {
+  const lines: SheetLine[] = [];
+  for (let d = from, n = 0; d <= to && n < 800; d = addDays(d, 1), n += 1) {
+    for (const row of journalDay(commitments, blocks, d, now).rows) {
+      if (row.type !== "block" || row.minutes < 0.5) continue;
+      lines.push({ key: row.block.id, day: d, start: row.start, end: row.end, minutes: row.minutes, commitment: row.commitment, categories: categoryNames(row.commitment), tags: tagNames(row.commitment) });
+    }
+  }
+  return lines;
+}
+
+export type SheetArrange = "category" | "tag" | "day";
+/** The one category or tag a report was narrowed to. */
+export interface SheetFocus {
+  kind: "category" | "tag";
+  name: string;
+}
+
+export interface SheetGroup {
+  label: string;
+  minutes: number;
+  /** `minutes` is this line's part of the group: the whole stretch, or its even share. */
+  lines: { line: SheetLine; minutes: number }[];
+}
+
+/**
+ * Groups the lines by category, by tag or by day, with a subtotal each.
+ * A line with several categories appears once under each, with an even share
+ * of its time, so the subtotals add up to the time logged. When the report is
+ * narrowed to one category or tag, only that one is reported: its group alone,
+ * and only its share of each line.
+ */
+export function groupSheet(lines: SheetLine[], arrange: SheetArrange, focus: SheetFocus | null): SheetGroup[] {
+  const groups = new Map<string, SheetGroup>();
+  const put = (label: string, line: SheetLine, minutes: number) => {
+    const group = groups.get(label) ?? { label, minutes: 0, lines: [] };
+    group.minutes += minutes;
+    group.lines.push({ line, minutes });
+    groups.set(label, group);
+  };
+  const labelsOf = (line: SheetLine, kind: "category" | "tag") => (kind === "category" ? line.categories : line.tags);
+  /** The part of a line that belongs to the focus, or all of it when there is none. */
+  const focusShare = (line: SheetLine) => (focus ? line.minutes / Math.max(1, labelsOf(line, focus.kind).length) : line.minutes);
+
+  for (const line of lines) {
+    if (focus && !labelsOf(line, focus.kind).includes(focus.name)) continue;
+    if (arrange === "day") {
+      put(line.day, line, focusShare(line));
+      continue;
+    }
+    if (focus && focus.kind === arrange) {
+      put(focus.name, line, focusShare(line));
+      continue;
+    }
+    const own = labelsOf(line, arrange);
+    const labels = own.length > 0 ? own : [arrange === "category" ? "No category" : "No tag"];
+    // Under a focus of the other kind, only the focus's share of the line is divided.
+    for (const label of labels) put(label, line, focusShare(line) / labels.length);
+  }
+  const none = (label: string) => label === "No category" || label === "No tag";
+  return [...groups.values()].sort((a, b) => (none(a.label) ? 1 : none(b.label) ? -1 : a.label.localeCompare(b.label)));
+}
