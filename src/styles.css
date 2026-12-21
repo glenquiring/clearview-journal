@@ -511,3 +511,4 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
   .ts-sign { break-inside: avoid; }
 }
 @media print { .today .ts-title { border-bottom: 0 !important; } }
+.segmented.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

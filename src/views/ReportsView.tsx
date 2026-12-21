@@ -123,7 +123,7 @@ export default function ReportsView() {
             </select>
           </label>
         </div>
-        <div className="segmented block" role="group" aria-label="Layout">
+        <div className="segmented block three" role="group" aria-label="Layout">
           <button className={!sheet && !detailed ? "seg on" : "seg"} aria-pressed={!sheet && !detailed} onClick={() => { setSheet(false); setDetailed(false); }}>
             Summary
           </button>

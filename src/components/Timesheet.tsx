@@ -116,7 +116,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
         </label>
         <div className="field">
           <span id="ts-arrange">Arrange the rows by</span>
-          <div className="segmented block" role="group" aria-labelledby="ts-arrange">
+          <div className="segmented block three" role="group" aria-labelledby="ts-arrange">
             {ARRANGE.map((a) => (
               <button key={a.value} type="button" className={arrange === a.value ? "seg on" : "seg"} aria-pressed={arrange === a.value} onClick={() => setArrange(a.value)}>
                 {a.label}
