@@ -1,7 +1,7 @@
 // Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 7: repeating entries; prefilled new entries)
 // One sheet for creating and editing every kind of commitment.
 
-import { CalendarPlus, Copy, Download, Play, Square, Trash2, X } from "lucide-react";
+import { CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
 import { fmtMoney, sumCents } from "../lib/expenses";
@@ -62,9 +62,13 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? (target.mode === "new" ? (target.kind ?? "task") : "task"));
   const [title, setTitle] = useState(existing?.title ?? (target.mode === "new" ? (target.title ?? "") : ""));
   const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (pre.areaId ?? ledger.areas[0]?.id ?? ""));
-  const [date, setDate] = useState(planned ? isoToLocalDate(planned.starts_at) : (existing?.due_date ?? startDay));
-  const [start, setStart] = useState(planned ? isoToTimeInput(planned.starts_at) : (pre.start ?? times.start));
-  const [end, setEnd] = useState(planned?.ends_at ? isoToTimeInput(planned.ends_at) : (pre.end ?? times.end));
+  // A journal entry with one finished stretch of time: its date and times are edited right in the form.
+  const single = existing?.kind === "log" && actual.length === 1 && actual[0].ends_at ? actual[0] : undefined;
+  const shown = planned ?? single;
+  const [date, setDate] = useState(shown ? isoToLocalDate(shown.starts_at) : (existing?.due_date ?? startDay));
+  const [start, setStart] = useState(shown ? isoToTimeInput(shown.starts_at) : (pre.start ?? times.start));
+  const [end, setEnd] = useState(shown?.ends_at ? isoToTimeInput(shown.ends_at) : (pre.end ?? times.end));
+  const [editing, setEditing] = useState<{ id: string; date: string; start: string; end: string } | null>(null);
   const [dueDate, setDueDate] = useState(existing?.due_date ?? pre.dueDate ?? "");
   const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? pre.flag ?? "");
   const [delegatedTo, setDelegatedTo] = useState(existing?.delegated_to ?? "");
@@ -97,7 +101,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   // The entry was deleted (here or on another device) while the sheet was open.
   if (target.mode === "edit" && !existing) return null;
 
-  const timed = kind === "appointment" || (kind === "log" && !existing);
+  const timed = kind === "appointment" || (kind === "log" && (!existing || Boolean(single)));
   const isRunningHere = actual.some((b) => b.ends_at === null);
 
   const save = async (e: FormEvent) => {
@@ -119,12 +123,15 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
     if (kind === "milestone" && !date) return setFormError("Pick the milestone's date.");
     if (kind === "task" && flag === "hard_deadline" && !dueDate) return setFormError("A hard deadline needs a due date.");
     if (kind === "task" && flag === "delegated" && !delegatedTo.trim()) return setFormError("Say who it's delegated to.");
+    let moved: { start: Date; end: Date } | null = null;
     if (timed) {
       if (!date || !start || !end) return setFormError("Pick a date, start and end time.");
       const span = { start: combine(date, start), end: combine(date, end) };
       if (span.end <= span.start) return setFormError("The end time must be after the start time.");
       if (kind === "appointment") input.planned = span;
       else input.actual = span;
+      // An existing journal entry: its one stretch of time moves with the date and times.
+      if (single && (span.start.toISOString() !== single.starts_at || span.end.toISOString() !== single.ends_at)) moved = span;
     }
     const choice = REPEAT_CHOICES.find((c) => c.id === repeatChoice);
     const startsOn = kind === "task" ? dueDate : date;
@@ -139,8 +146,26 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       : choice
         ? await ledger.addRepeating(input, { frequency: choice.frequency, every: choice.every, starts_on: startsOn, ends_on: repeatUntil || null })
         : await ledger.addCommitment(input);
+    const timeOk = ok && existing && single && moved ? await ledger.updateBlock(single.id, moved) : true;
     setBusy(false);
-    if (ok) onClose();
+    if (ok && timeOk) onClose();
+  };
+
+  const saveTime = async () => {
+    if (!editing) return;
+    if (!editing.date || !editing.start || !editing.end) return setFormError("Pick a date, start and end time.");
+    const span = { start: combine(editing.date, editing.start), end: combine(editing.date, editing.end) };
+    if (!(span.end > span.start)) return setFormError("The end time must be after the start time.");
+    setFormError(null);
+    if (await ledger.updateBlock(editing.id, span)) {
+      // Keep the form's own date and times in step when this is the entry's one stretch.
+      if (single && single.id === editing.id) {
+        setDate(editing.date);
+        setStart(editing.start);
+        setEnd(editing.end);
+      }
+      setEditing(null);
+    }
   };
 
   const addTime = async () => {
@@ -399,17 +424,55 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                 <strong>{fmtDuration(sumMinutes(actual))}</strong>
               </div>
               {actual.length === 0 && <p className="empty small">None yet.</p>}
-              {actual.map((b) => (
-                <div key={b.id} className="time-row">
-                  <span>
-                    {fmtShortDate(isoToLocalDate(b.starts_at))} · {fmtClock(b.starts_at)} to {b.ends_at ? fmtClock(b.ends_at) : "now"}
-                  </span>
-                  <span className="time-len">{b.ends_at ? fmtDuration(blockMinutes(b)) : "running"}</span>
-                  <button type="button" className="icon-btn" aria-label="Remove this time" onClick={() => void ledger.deleteBlock(b.id)}>
-                    <Trash2 size={18} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
+              {actual.map((b) =>
+                editing?.id === b.id ? (
+                  <div key={b.id} className="time-edit">
+                    <div className="field-row tight">
+                      <label className="field full">
+                        <span>Date</span>
+                        <input type="date" value={editing.date} onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
+                      </label>
+                      <label className="field half">
+                        <span>Start</span>
+                        <input type="time" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })} />
+                      </label>
+                      <label className="field half">
+                        <span>End</span>
+                        <input type="time" value={editing.end} onChange={(e) => setEditing({ ...editing, end: e.target.value })} />
+                      </label>
+                    </div>
+                    <div className="time-edit-actions">
+                      <button type="button" className="btn small primary" onClick={() => void saveTime()}>
+                        Save this time
+                      </button>
+                      <button type="button" className="btn small" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={b.id} className="time-row">
+                    <span>
+                      {fmtShortDate(isoToLocalDate(b.starts_at))} · {fmtClock(b.starts_at)} to {b.ends_at ? fmtClock(b.ends_at) : "now"}
+                    </span>
+                    <span className="time-len">{b.ends_at ? fmtDuration(blockMinutes(b)) : "running"}</span>
+                    {b.ends_at && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Change this time"
+                        onClick={() => setEditing({ id: b.id, date: isoToLocalDate(b.starts_at), start: isoToTimeInput(b.starts_at), end: isoToTimeInput(b.ends_at as string) })}
+                      >
+                        <Pencil size={18} aria-hidden="true" />
+                      </button>
+                    )}
+                    <button type="button" className="icon-btn" aria-label="Remove this time" onClick={() => void ledger.deleteBlock(b.id)}>
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                ),
+              )}
+              <p className="time-add-title">Add more time</p>
               <div className="field-row tight">
                 <label className="field full">
                   <span>Date</span>

@@ -528,3 +528,7 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
   .ts-list tr { break-inside: avoid; }
   .ts-list thead { display: table-header-group; }
 }
+
+.time-edit { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--accent); border-radius: 10px; }
+.time-edit-actions { display: flex; gap: 8px; }
+.time-add-title { margin: 8px 0 0; font-size: 13px; font-weight: 700; }

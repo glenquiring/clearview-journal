@@ -121,6 +121,8 @@ interface LedgerContext extends Snapshot {
   stopTimer: () => Promise<boolean>;
   addActual: (commitmentId: string, span: Span) => Promise<boolean>;
   deleteBlock: (blockId: string) => Promise<boolean>;
+  /** Changes when a finished stretch of time started and ended. */
+  updateBlock: (blockId: string, span: Span) => Promise<boolean>;
   addArea: (name: string, color: AreaColor) => Promise<boolean>;
   updateArea: (id: string, patch: Partial<Pick<Area, "name" | "color">>) => Promise<boolean>;
   deleteArea: (id: string) => Promise<boolean>;
@@ -673,6 +675,20 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       addActual: (commitmentId, span) =>
         run(async () => {
           await insertBlock(commitmentId, "actual", span.start, span.end);
+        }),
+
+      updateBlock: (blockId, span) =>
+        run(async () => {
+          putBlock(
+            unwrap(
+              await supabase
+                .from("time_blocks")
+                .update({ starts_at: span.start.toISOString(), ends_at: span.end.toISOString() })
+                .eq("id", blockId)
+                .select(BLOCK_COLS)
+                .single(),
+            ) as TimeBlock,
+          );
         }),
 
       deleteBlock: (blockId) =>
