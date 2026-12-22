@@ -1,16 +1,18 @@
-// ClearView Journal — MCP server (Phase 1: read tasks)
-// Path: supabase/functions/mcp/index.ts   Change type: NEW
+// ClearView Journal — MCP server (Phases 1 and 2: read tasks; add, complete, reopen)
+// Path: supabase/functions/mcp/index.ts   Change type: REPLACEMENT
 //
-// Lets Claude read the journal's tasks after the owner signs in once.
-// Two tools, both read-only: list_tasks and get_task. Nothing else in the
-// journal can be reached from here: no calendar, time, expenses, documents,
-// deleting or restoring.
+// Lets Claude work with the journal's tasks after the owner signs in once.
+// Read-only tools: list_tasks and get_task.
+// Tools that change something: add_task, complete_task and reopen_task. These are
+// refused until the owner switches them on in the app (Settings → Connected apps).
+// Nothing else in the journal can be reached from here: no calendar, time, expenses,
+// documents, editing, deleting or restoring.
 //
 // Deploy with "Verify JWT" turned OFF. This function checks the token itself,
 // because a request without one must get the 401 below (that is how Claude
 // learns where to sign in), not the gateway's own refusal.
 //
-// Needs migration 010_mcp_server.sql and Supabase's OAuth server switched on.
+// Needs migrations 010_mcp_server.sql and 011_mcp_write.sql, and Supabase's OAuth server switched on.
 // Uses the secrets every function already has (SUPABASE_URL, SUPABASE_ANON_KEY,
 // SUPABASE_SERVICE_ROLE_KEY). Optional: MCP_PUBLIC_URL if the server is reached
 // at another address, JOURNAL_TIME_ZONE (default America/Los_Angeles).
@@ -111,8 +113,8 @@ async function identify(req: Request): Promise<Caller | null> {
 // Reading the journal
 // ---------------------------------------------------------------
 
-/** Calls one of the read-only database functions from migration 010. */
-async function read(name: "mcp_list_tasks" | "mcp_get_task", body: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** Calls one of the database functions from migrations 010 and 011. Only this server may call them. */
+async function read(name: "mcp_list_tasks" | "mcp_get_task" | "mcp_set_done" | "mcp_add_task", body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
@@ -151,6 +153,7 @@ function shapeTask(t: Row) {
     status: t.status === "done" ? ("done" as const) : ("open" as const),
     area: (t.area as string | null) ?? null,
     priority: (t.priority as string | null) ?? null,
+    delegated_to: (t.delegated_to as string | null) ?? null,
     due_date: (t.due_date as string | null) ?? null,
     overdue: t.overdue === true,
     repeats: String(t.repeats ?? "Does not repeat"),
@@ -170,6 +173,7 @@ const TaskShape = {
   status: z.enum(["open", "done"]),
   area: z.string().nullable().describe("The task's area, or null for no area"),
   priority: z.string().nullable().describe("Directive, Hard deadline, Invest, Annual plan or Delegated; null for none"),
+  delegated_to: z.string().nullable().describe("Who a Delegated task was handed to; otherwise null"),
   due_date: z.string().nullable().describe("YYYY-MM-DD, or null"),
   overdue: z.boolean().describe("True when an open task's due date is before today in the journal's time zone"),
   repeats: z.string(),
@@ -203,10 +207,26 @@ interface ListInput {
   cursor?: string;
 }
 
-const UNAVAILABLE = "The journal could not be read just now. Try again in a minute.";
+interface AddInput {
+  title: string;
+  area?: string;
+  priority?: string;
+  delegated_to?: string;
+  due_date?: string;
+  categories?: string[];
+  subcategories?: string[];
+  tags?: string[];
+  notes?: string;
+  repeats?: string;
+  request_key?: string;
+}
+
+const UNAVAILABLE = "The journal could not be reached just now. Try again in a minute.";
+const NEEDS_SWITCH = "It works only after the journal's owner switches on adding and completing for this app, in ClearView Journal under Settings, Connected apps.";
+const CHANGES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 function buildServer(caller: Caller): McpServer {
-  const server = new McpServer({ name: "clearview-journal", version: "1.0.0" });
+  const server = new McpServer({ name: "clearview-journal", version: "1.1.0" });
 
   server.registerTool(
     "list_tasks",
@@ -274,6 +294,77 @@ function buildServer(caller: Caller): McpServer {
     async ({ id }: { id: string }) => {
       try {
         const result = await read("mcp_get_task", { owner: caller.userId, client: caller.clientId, task_id: id, tz: TIME_ZONE });
+        if (typeof result.error === "string") return toolError(result.error);
+        return ok(shapeTask(result.task as Row));
+      } catch {
+        return toolError(UNAVAILABLE);
+      }
+    },
+  );
+
+  const setDone = (done: boolean) => async ({ id }: { id: string }) => {
+    try {
+      const result = await read("mcp_set_done", { owner: caller.userId, client: caller.clientId, task_id: id, make_done: done, tz: TIME_ZONE });
+      if (typeof result.error === "string") return toolError(result.error);
+      return ok(shapeTask(result.task as Row));
+    } catch {
+      return toolError(UNAVAILABLE);
+    }
+  };
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Mark a task done",
+      description:
+        "Mark one ClearView Journal task done, by its id. Doing it again on a done task changes nothing. " +
+        "Use reopen_task to undo. Complete a task only when the owner has said it is finished. " + NEEDS_SWITCH,
+      inputSchema: { id: z.string().describe("The task's id, as list_tasks returned it") },
+      outputSchema: TaskShape,
+      annotations: { ...CHANGES, idempotentHint: true },
+    },
+    setDone(true),
+  );
+
+  server.registerTool(
+    "reopen_task",
+    {
+      title: "Mark a task open again",
+      description: "Mark one ClearView Journal task open again, by its id. This undoes complete_task. Doing it again on an open task changes nothing. " + NEEDS_SWITCH,
+      inputSchema: { id: z.string().describe("The task's id, as list_tasks returned it") },
+      outputSchema: TaskShape,
+      annotations: { ...CHANGES, idempotentHint: true },
+    },
+    setDone(false),
+  );
+
+  server.registerTool(
+    "add_task",
+    {
+      title: "Add a task",
+      description:
+        "Add one task to ClearView Journal. Only the title is required. Use the journal's own names for area, categories, subcategories and tags " +
+        "(list_tasks shows them on existing tasks; a wrong name comes back with the allowed ones). Give a due date only when the owner stated one. " +
+        "It cannot make a repeating task. Pass a request_key so that a retry does not add the task twice. " + NEEDS_SWITCH,
+      inputSchema: {
+        title: z.string().describe("What needs doing, up to 200 characters"),
+        area: z.string().optional().describe('Exact area name. Left out, the task goes in the journal\'s first area. Use "No area" for none'),
+        priority: z.string().optional().describe("None (default), Directive, Hard deadline, Invest, Annual plan or Delegated. Hard deadline needs a due_date; Delegated needs delegated_to"),
+        delegated_to: z.string().optional().describe("Who the task was handed to. Only with priority Delegated"),
+        due_date: z.string().optional().describe("YYYY-MM-DD"),
+        categories: z.array(z.string()).optional().describe("Exact category names"),
+        subcategories: z.array(z.string()).optional().describe("Exact subcategory names. Each must belong to the task's area"),
+        tags: z.array(z.string()).optional().describe("Exact tag names"),
+        notes: z.string().optional(),
+        repeats: z.string().optional().describe('Only "Does not repeat" is accepted'),
+        request_key: z.string().optional().describe("Any text unique to this request, up to 100 characters. Sending the same key again returns the task already added"),
+      },
+      outputSchema: TaskShape,
+      annotations: { ...CHANGES, idempotentHint: false },
+    },
+    async (input: AddInput) => {
+      try {
+        const result = await read("mcp_add_task", { owner: caller.userId, client: caller.clientId, args: input, tz: TIME_ZONE });
         if (typeof result.error === "string") return toolError(result.error);
         return ok(shapeTask(result.task as Row));
       } catch {

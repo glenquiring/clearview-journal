@@ -1,4 +1,4 @@
-// Path: src/views/ConsentView.tsx   Change type: NEW
+// Path: src/views/ConsentView.tsx   Change type: REPLACEMENT
 // The page Supabase sends you to when an app such as Claude asks to connect to the journal.
 // It shows who is asking and where you will be sent, and takes your yes or no.
 // Reached at /oauth/consent?authorization_id=…, after sign-in.
@@ -86,9 +86,13 @@ export default function ConsentView({ email }: { email: string }) {
         <ul>
           <li>Read your tasks: title, area, priority, due date, categories, subcategories, tags and notes</li>
         </ul>
-        <h2>It will not be able to</h2>
+        <h2>Only if you switch it on later, in Settings</h2>
         <ul>
-          <li>Add, change, complete or delete anything</li>
+          <li>Add tasks, and mark tasks done or open again</li>
+        </ul>
+        <h2>It will never be able to</h2>
+        <ul>
+          <li>Edit or delete a task</li>
           <li>See your calendar, time journal, calls and visits, expenses or documents</li>
         </ul>
 
