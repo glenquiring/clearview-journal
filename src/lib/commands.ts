@@ -48,7 +48,7 @@ const PLACES: { view: GoView; label: string; words: string[] }[] = [
   { view: "capture", label: "Speak it in", words: ["speak it in", "speak", "dictate", "claude", "capture", "visit notes"] },
   { view: "year", label: "Year plan", words: ["year plan", "year", "plan", "milestones", "fiscal year"] },
   { view: "import", label: "Outlook", words: ["outlook", "outlook import", "outlook export", "import", "export to outlook", "send to outlook", "ics", "outlook calendar"] },
-  { view: "health", label: "Health", words: ["health", "health log", "pain", "pain log", "check-in", "check in", "weight", "waist"] },
+  { view: "health", label: "Health", words: ["health", "health log", "pain", "pain log", "check-in", "check in", "weight", "waist", "heart", "heart rate", "heart recovery", "gym"] },
   { view: "reference", label: "Reference", words: ["reference", "documents", "case document", "case statement", "case"] },
   { view: "settings", label: "Settings", words: ["settings", "preferences", "areas", "tags", "mileage rate", "sign out"] },
 ];

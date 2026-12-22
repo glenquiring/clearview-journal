@@ -89,3 +89,39 @@ describe("the health log", () => {
     expect(numberOrNull("abc", 0, 24)).toBeNull();
   });
 });
+
+import { HeartTest, comparableNote, comparableTests, dropAt1, dropAt2, inTestOrder, testSentence } from "./health";
+
+const heart = (id: string, tested_on: string, over: Partial<HeartTest> = {}): HeartTest => ({
+  id, tested_on, machine: "Treadmill", effort_minutes: 10, stop_style: "standing", resting_hr: null,
+  peak_hr: 140, hr_1min: 118, hr_2min: 104, effort_felt: null, note: null, ...over,
+});
+
+describe("heart recovery tests", () => {
+  it("works out the drops from the readings", () => {
+    const t = heart("a", "2026-12-21");
+    expect(dropAt1(t)).toBe(22);
+    expect(dropAt2(t)).toBe(36);
+    expect(dropAt2(heart("b", "2026-12-21", { hr_2min: null }))).toBeNull();
+    expect(testSentence(t)).toBe("140 at the end, 118 after 1 minute (down 22), 104 after 2 minutes (down 36)");
+    expect(testSentence(heart("b", "2026-12-21", { hr_2min: null }))).toBe("140 at the end, 118 after 1 minute (down 22)");
+  });
+
+  it("puts tests in date order whatever order they arrive in", () => {
+    const tests = [heart("c", "2026-12-21"), heart("a", "2026-12-07"), heart("b", "2026-12-14")];
+    expect(inTestOrder(tests).map((t) => t.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("draws only tests done the same way as the latest one", () => {
+    const tests = [
+      heart("a", "2026-12-01"),
+      heart("b", "2026-12-08", { machine: "Bike" }),
+      heart("c", "2026-12-15", { stop_style: "walking" }),
+      heart("d", "2026-12-22", { machine: " treadmill " }),
+    ];
+    expect(comparableTests(tests).map((t) => t.id)).toEqual(["a", "d"]);
+    expect(comparableNote(tests)).toBe("treadmill tests where you stood still afterward (2 of 4 tests; the others were done differently)");
+    expect(comparableNote(tests.slice(0, 1))).toBe("Treadmill tests where you stood still afterward");
+    expect(comparableTests([])).toEqual([]);
+  });
+});

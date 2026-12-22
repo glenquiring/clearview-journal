@@ -183,3 +183,70 @@ export function numberOrNull(text: string, min: number, max: number, whole = fal
   if (!Number.isFinite(value) || value < min || value > max) return null;
   return whole ? Math.round(value) : Math.round(value * 10) / 10;
 }
+
+// ---------------------------------------------------------------
+// Heart recovery tests
+// ---------------------------------------------------------------
+
+export type StopStyle = "standing" | "walking";
+export const STOP_LABELS: Record<StopStyle, string> = { standing: "Stood still", walking: "Walked slowly" };
+
+export interface HeartTest {
+  id: string;
+  tested_on: string;
+  machine: string;
+  effort_minutes: number | null;
+  stop_style: StopStyle;
+  resting_hr: number | null;
+  peak_hr: number;
+  hr_1min: number;
+  hr_2min: number | null;
+  effort_felt: number | null;
+  note: string | null;
+}
+
+export const HEART_TEST_COLS = "id,tested_on,machine,effort_minutes,stop_style,resting_hr,peak_hr,hr_1min,hr_2min,effort_felt,note";
+
+/** How far the heart rate fell in the first minute after stopping. */
+export function dropAt1(t: HeartTest): number {
+  return t.peak_hr - t.hr_1min;
+}
+
+/** How far it fell in two minutes, when the two-minute reading was taken. */
+export function dropAt2(t: HeartTest): number | null {
+  return t.hr_2min === null ? null : t.peak_hr - t.hr_2min;
+}
+
+/** Tests in date order, oldest first; the order they were entered settles a tie. */
+export function inTestOrder(tests: HeartTest[]): HeartTest[] {
+  return tests.map((t, i) => ({ t, i })).sort((a, b) => (a.t.tested_on === b.t.tested_on ? a.i - b.i : a.t.tested_on < b.t.tested_on ? -1 : 1)).map((x) => x.t);
+}
+
+const sameWay = (a: HeartTest, b: HeartTest) => a.machine.trim().toLowerCase() === b.machine.trim().toLowerCase() && a.stop_style === b.stop_style;
+
+/**
+ * The tests done the same way as the most recent one: same machine, same way of stopping.
+ * Only these are drawn on one line, because a different machine or a different stop
+ * changes the numbers for reasons that have nothing to do with fitness.
+ */
+export function comparableTests(tests: HeartTest[]): HeartTest[] {
+  const ordered = inTestOrder(tests);
+  const latest = ordered[ordered.length - 1];
+  return latest ? ordered.filter((t) => sameWay(t, latest)) : [];
+}
+
+/** "Treadmill tests where you stood still (5 of 7 tests)". */
+export function comparableNote(tests: HeartTest[]): string {
+  const shown = comparableTests(tests);
+  if (shown.length === 0) return "";
+  const latest = shown[shown.length - 1];
+  const how = latest.stop_style === "standing" ? "stood still" : "walked slowly";
+  const scope = shown.length === tests.length ? "" : ` (${shown.length} of ${tests.length} tests; the others were done differently)`;
+  return `${latest.machine.trim()} tests where you ${how} afterward${scope}`;
+}
+
+/** One test in a sentence, for the list and the printed page. */
+export function testSentence(t: HeartTest): string {
+  const two = dropAt2(t);
+  return `${t.peak_hr} at the end, ${t.hr_1min} after 1 minute (down ${dropAt1(t)})${two === null ? "" : `, ${t.hr_2min} after 2 minutes (down ${two})`}`;
+}

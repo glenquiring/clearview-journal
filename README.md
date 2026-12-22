@@ -233,7 +233,17 @@ A Health screen with three parts:
   against the 14 before, a week-by-week table beside sleep, movement and drinks, and a page to print.
 - **Weight and waist:** dated measurements in pounds and inches.
 
-Tables `health_days` (one row per day) and `health_measures`, migration `012_health.sql`, with the same
+- **Heart recovery:** a test logged after a steady effort at the gym: heart rate at the end, after one
+  minute and after two, with the machine, the minutes of effort and how the effort was stopped. The drops
+  are worked out, never stored. Graphs draw only the tests done the same way as the latest one (same
+  machine, same way of stopping), so the line compares like with like.
+- **Graphs:** `TrendChart`, one line and one axis per graph, for sleep, rested, energy, mood, movement,
+  drinks, water, weight, waist and each heart recovery measure. Values are readable by pointer, touch and
+  arrow keys, and every graph has a table view. Check-in graphs follow the chosen span (30 days, 90 days,
+  1 year); weight, waist and heart recovery show the whole history.
+
+Tables `health_days` (one row per day), `health_measures` and `health_heart_tests`, migrations `012_health.sql`
+and `013_heart_tests.sql`, with the same
 owner-only rule and connected-app refusal as every other table. Nothing derived is stored. The health log
 is in the backup file; restoring a backup made before it existed leaves the health log untouched. It is not
 in Reports, the Timesheet or the MCP server.

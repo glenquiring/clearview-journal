@@ -62,7 +62,7 @@ describe("command bar", () => {
     expect(outlook[outlook.length - 1].action).toEqual({ type: "claude", text: "how do I send to Outlook" });
     expect(first("help").action).toEqual({ type: "help", topic: "commands" });
     expect(ids("xyzzy plugh nothing here")).toEqual(["claude"]);
-    expect(ids("zz")).toEqual([]);
+    expect(ids("qj")).toEqual([]);
   });
 });
 

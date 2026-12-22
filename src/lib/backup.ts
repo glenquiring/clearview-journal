@@ -18,6 +18,7 @@ const TABLES = [
   "expense_photos",
   "health_days",
   "health_measures",
+  "health_heart_tests",
 ] as const;
 type TableName = (typeof TABLES)[number];
 
@@ -27,7 +28,7 @@ const GENERATED: Partial<Record<TableName, string[]>> = { expense_lines: ["total
 const ANY_ROW: Record<TableName, string> = {
   areas: "id", expense_categories: "id", tags: "id", repeats: "id", commitments: "id", time_blocks: "id",
   commitment_tags: "commitment_id", expense_lines: "id", expense_photos: "id",
-  health_days: "day", health_measures: "id",
+  health_days: "day", health_measures: "id", health_heart_tests: "id",
 };
 const PAGE = 1000;
 const CHUNK = 500;

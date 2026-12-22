@@ -1,23 +1,34 @@
-// Path: src/views/HealthView.tsx   Change type: NEW
+// Path: src/views/HealthView.tsx   Change type: REPLACEMENT
 // The health log: a one-minute check-in each day (pain in three areas, sleep, energy,
-// mood, movement, food and drink), weight and waist, and the trends to show a doctor.
+// mood, movement, food and drink), heart recovery tests from the gym, weight and waist,
+// and the trends and graphs to show a doctor.
 import { ChevronLeft, ChevronRight, Printer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addDays, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
+import TrendChart from "../components/TrendChart";
+import { ChartPoint } from "../lib/chart";
 import {
-  HEALTH_DAY_COLS, HealthDay, HealthMeasure, PAIN_AREAS, PAIN_LABELS, PAIN_LEVELS, PainArea, PainLevel, average, comparisonSentence,
-  countLevels, datesEnding, emptyDay, isBlank, measureChange, numberOrNull, painStrip, recentAgainstBefore, signed, weeklyRows,
+  HEALTH_DAY_COLS, HEART_TEST_COLS, HealthDay, HealthMeasure, HeartTest, PAIN_AREAS, PAIN_LABELS, PAIN_LEVELS, PainArea, PainLevel, STOP_LABELS,
+  StopStyle, average, comparableNote, comparableTests, comparisonSentence, countLevels, datesEnding, dropAt1, dropAt2, emptyDay, inTestOrder, isBlank,
+  measureChange, numberOrNull, painStrip, recentAgainstBefore, signed, testSentence, weeklyRows,
 } from "../lib/health";
 import { supabase } from "../lib/supabase";
 
-type Tab = "checkin" | "trends" | "measures";
+type Tab = "checkin" | "trends" | "heart" | "measures";
 const TABS: { tab: Tab; label: string }[] = [
   { tab: "checkin", label: "Check-in" },
   { tab: "trends", label: "Trends" },
+  { tab: "heart", label: "Heart recovery" },
   { tab: "measures", label: "Weight and waist" },
 ];
-/** How far back the screen loads: enough for a 90-day trend and the two-week comparison before it. */
-const LOAD_DAYS = 120;
+type Span = 30 | 90 | 365;
+const SPANS: { span: Span; label: string }[] = [
+  { span: 30, label: "30 days" },
+  { span: 90, label: "90 days" },
+  { span: 365, label: "1 year" },
+];
+/** How far back the screen loads: a year of check-ins and the two-week comparison before it. */
+const LOAD_DAYS = 400;
 const SCALE = [1, 2, 3, 4, 5];
 
 export default function HealthView({ onBack }: { onBack: () => void }) {
@@ -25,15 +36,17 @@ export default function HealthView({ onBack }: { onBack: () => void }) {
   const [tab, setTab] = useState<Tab>("checkin");
   const [days, setDays] = useState<HealthDay[] | null>(null);
   const [measures, setMeasures] = useState<HealthMeasure[]>([]);
+  const [tests, setTests] = useState<HeartTest[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const since = addDays(localDateStr(), -LOAD_DAYS);
-    const [dayRows, measureRows] = await Promise.all([
+    const [dayRows, measureRows, testRows] = await Promise.all([
       supabase.from("health_days").select(HEALTH_DAY_COLS).gte("day", since).order("day"),
       supabase.from("health_measures").select("id,measured_on,weight,waist").order("measured_on", { ascending: false }),
+      supabase.from("health_heart_tests").select(HEART_TEST_COLS).order("tested_on").order("created_at"),
     ]);
-    if (dayRows.error || measureRows.error) {
+    if (dayRows.error || measureRows.error || testRows.error) {
       setProblem("The health log could not be loaded. Check your connection and try again.");
       setDays([]);
       return;
@@ -41,6 +54,7 @@ export default function HealthView({ onBack }: { onBack: () => void }) {
     setProblem(null);
     setDays(dayRows.data as HealthDay[]);
     setMeasures(measureRows.data as HealthMeasure[]);
+    setTests(testRows.data as HeartTest[]);
   }, []);
 
   useEffect(() => {
@@ -59,7 +73,7 @@ export default function HealthView({ onBack }: { onBack: () => void }) {
         </button>
       </header>
 
-      <div className="segmented three block no-print" role="group" aria-label="Health view">
+      <div className="segmented block no-print" role="group" aria-label="Health view">
         {TABS.map((t) => (
           <button key={t.tab} className={tab === t.tab ? "seg on" : "seg"} aria-pressed={tab === t.tab} onClick={() => setTab(t.tab)}>
             {t.label}
@@ -77,7 +91,8 @@ export default function HealthView({ onBack }: { onBack: () => void }) {
       ) : (
         <>
           {tab === "checkin" && <CheckIn today={today} days={days} onSaved={load} />}
-          {tab === "trends" && <Trends today={today} days={days} measures={measures} />}
+          {tab === "trends" && <Trends today={today} days={days} measures={measures} tests={tests} />}
+          {tab === "heart" && <Heart today={today} tests={tests} onChanged={load} />}
           {tab === "measures" && <Measures today={today} measures={measures} onChanged={load} />}
         </>
       )}
@@ -280,8 +295,16 @@ function CheckIn({ today, days, onSaved }: { today: string; days: HealthDay[]; o
 
 const hours = (n: number | null) => (n === null ? "—" : `${n.toFixed(1)} h`);
 
-function Trends({ today, days, measures }: { today: string; days: HealthDay[]; measures: HealthMeasure[] }) {
-  const [span, setSpan] = useState<30 | 90>(30);
+/** One measure from the daily check-ins as chart points, skipping days it was left empty. */
+function dailyPoints(logged: HealthDay[], pick: (d: HealthDay) => number | null): ChartPoint[] {
+  return logged.flatMap((d) => {
+    const value = pick(d);
+    return value === null ? [] : [{ date: d.day, value }];
+  });
+}
+
+function Trends({ today, days, measures, tests }: { today: string; days: HealthDay[]; measures: HealthMeasure[]; tests: HeartTest[] }) {
+  const [span, setSpan] = useState<Span>(30);
   const [showDays, setShowDays] = useState(false);
   const dates = useMemo(() => datesEnding(today, span), [today, span]);
   const logged = useMemo(
@@ -291,21 +314,33 @@ function Trends({ today, days, measures }: { today: string; days: HealthDay[]; m
   const weeks = useMemo(() => weeklyRows(days, dates), [days, dates]);
   const weight = measureChange(measures, "weight");
   const waist = measureChange(measures, "waist");
+  const byDate = useMemo(() => [...measures].sort((a, b) => (a.measured_on < b.measured_on ? -1 : 1)), [measures]);
+  const weightPoints: ChartPoint[] = byDate.flatMap((m) => (m.weight === null ? [] : [{ date: m.measured_on, value: m.weight }]));
+  const waistPoints: ChartPoint[] = byDate.flatMap((m) => (m.waist === null ? [] : [{ date: m.measured_on, value: m.waist }]));
+  const shownTests = useMemo(() => comparableTests(tests), [tests]);
+  const charts = [
+    { title: "Hours slept", unit: "h", decimals: 1, points: dailyPoints(logged, (d) => d.sleep_hours) },
+    { title: "Rested", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.rested) },
+    { title: "Energy", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.energy) },
+    { title: "Mood", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.mood) },
+    { title: "Movement", unit: "min", decimals: 0, points: dailyPoints(logged, (d) => d.movement_minutes) },
+    { title: "Alcoholic drinks", unit: "a day", decimals: 0, points: dailyPoints(logged, (d) => d.alcohol_drinks) },
+    { title: "Glasses of water", unit: "a day", decimals: 0, points: dailyPoints(logged, (d) => d.water_glasses) },
+  ].filter((c) => c.points.length > 0);
 
-  if (days.every(isBlank)) {
+  if (days.every(isBlank) && measures.length === 0 && tests.length === 0) {
     return <div className="card pad muted">Nothing is logged yet. Trends appear here after your first check-in.</div>;
   }
 
   return (
     <div className="health-trends">
       <div className="health-tools no-print">
-        <div className="segmented two block" role="group" aria-label="How far back">
-          <button className={span === 30 ? "seg on" : "seg"} aria-pressed={span === 30} onClick={() => setSpan(30)}>
-            Last 30 days
-          </button>
-          <button className={span === 90 ? "seg on" : "seg"} aria-pressed={span === 90} onClick={() => setSpan(90)}>
-            Last 90 days
-          </button>
+        <div className="segmented three block" role="group" aria-label="How far back">
+          {SPANS.map((option) => (
+            <button key={option.span} className={span === option.span ? "seg on" : "seg"} aria-pressed={span === option.span} onClick={() => setSpan(option.span)}>
+              Last {option.label}
+            </button>
+          ))}
         </div>
         <button className="btn" onClick={() => window.print()}>
           <Printer size={16} aria-hidden="true" /> Print for my doctor
@@ -420,6 +455,37 @@ function Trends({ today, days, measures }: { today: string; days: HealthDay[]; m
         </section>
       )}
 
+      {charts.length > 0 && (
+        <section aria-labelledby="graphs-h">
+          <h2 id="graphs-h">Graphs from your check-ins</h2>
+          <p className="muted small no-print">One graph for each thing you log. Point at, tap, or use the arrow keys on a graph to read a day's value.</p>
+          <div className="chart-grid-wrap">
+            {charts.map((c) => (
+              <TrendChart key={c.title} title={c.title} unit={c.unit} decimals={c.decimals} points={c.points} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(weightPoints.length > 0 || waistPoints.length > 0 || shownTests.length > 0) && (
+        <section aria-labelledby="history-h">
+          <h2 id="history-h">Whole history</h2>
+          <p className="muted small no-print">These show every entry you have made, not only the days chosen above.</p>
+          <div className="chart-grid-wrap">
+            <TrendChart title="Weight" unit="lb" decimals={1} points={weightPoints} />
+            <TrendChart title="Waist" unit="in" decimals={1} points={waistPoints} />
+            <TrendChart title="Heart rate drop in the first minute" unit="bpm" points={shownTests.map((t) => ({ date: t.tested_on, value: dropAt1(t) }))} note={comparableNote(tests)} />
+          </div>
+        </section>
+      )}
+
+      {tests.length > 0 && (
+        <section aria-labelledby="heart-print-h" className="print-only">
+          <h2 id="heart-print-h">Heart recovery tests</h2>
+          <HeartTable tests={tests} />
+        </section>
+      )}
+
       <section aria-labelledby="days-h" className={showDays ? undefined : "print-only"}>
         <h2 id="days-h">Each day</h2>
         <div className="table-scroll">
@@ -469,6 +535,233 @@ function Trends({ today, days, measures }: { today: string; days: HealthDay[]; m
       </button>
       <p className="muted small no-print">The printed page always includes each day. These are your own notes of how you felt; your doctor's tests measure the rest.</p>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------
+// Heart recovery
+// ---------------------------------------------------------------
+
+function HeartTable({ tests }: { tests: HeartTest[] }) {
+  return (
+    <div className="table-scroll">
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Test</th>
+            <th scope="col">Resting</th>
+            <th scope="col">At the end</th>
+            <th scope="col">After 1 min</th>
+            <th scope="col">Drop</th>
+            <th scope="col">After 2 min</th>
+            <th scope="col">Drop</th>
+            <th scope="col">Effort</th>
+            <th scope="col">Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...inTestOrder(tests)].reverse().map((t) => (
+            <tr key={t.id}>
+              <th scope="row">{fmtShortDate(t.tested_on)}</th>
+              <td>
+                {t.machine}
+                {t.effort_minutes !== null ? `, ${t.effort_minutes} min` : ""} · {STOP_LABELS[t.stop_style].toLowerCase()}
+              </td>
+              <td>{t.resting_hr ?? "—"}</td>
+              <td>{t.peak_hr}</td>
+              <td>{t.hr_1min}</td>
+              <td>{dropAt1(t)}</td>
+              <td>{t.hr_2min ?? "—"}</td>
+              <td>{dropAt2(t) ?? "—"}</td>
+              <td>{t.effort_felt !== null ? `${t.effort_felt} of 10` : "—"}</td>
+              <td>{t.note ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Heart({ today, tests, onChanged }: { today: string; tests: HeartTest[]; onChanged: () => Promise<void> }) {
+  const latest = inTestOrder(tests)[tests.length - 1];
+  const [date, setDate] = useState(today);
+  const [machine, setMachine] = useState(latest?.machine ?? "");
+  const [minutes, setMinutes] = useState(latest?.effort_minutes != null ? String(latest.effort_minutes) : "");
+  const [stop, setStop] = useState<StopStyle>(latest?.stop_style ?? "standing");
+  const [resting, setResting] = useState("");
+  const [peak, setPeak] = useState("");
+  const [one, setOne] = useState("");
+  const [two, setTwo] = useState("");
+  const [felt, setFelt] = useState("");
+  const [note, setNote] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const machines = useMemo(() => [...new Set(tests.map((t) => t.machine.trim()))], [tests]);
+  const shown = useMemo(() => comparableTests(tests), [tests]);
+  const shownNote = comparableNote(tests);
+  const points = (pick: (t: HeartTest) => number | null): ChartPoint[] =>
+    shown.flatMap((t) => {
+      const value = pick(t);
+      return value === null ? [] : [{ date: t.tested_on, value }];
+    });
+
+  const save = async () => {
+    const peakHr = numberOrNull(peak, 40, 250, true);
+    const oneHr = numberOrNull(one, 25, 250, true);
+    if (!machine.trim()) return setStatus("Say what you did the effort on, such as Treadmill.");
+    if (peakHr === null) return setStatus("Enter your heart rate at the end of the effort, between 40 and 250.");
+    if (oneHr === null) return setStatus("Enter your heart rate one minute after stopping, between 25 and 250.");
+    const twoHr = numberOrNull(two, 25, 250, true);
+    if (two.trim() !== "" && twoHr === null) return setStatus("The two-minute heart rate should be between 25 and 250, or left empty.");
+    const restingHr = numberOrNull(resting, 25, 250, true);
+    if (resting.trim() !== "" && restingHr === null) return setStatus("The resting heart rate should be between 25 and 250, or left empty.");
+    const { error } = await supabase.from("health_heart_tests").insert({
+      tested_on: date, machine: machine.trim(), effort_minutes: numberOrNull(minutes, 0.1, 300), stop_style: stop, resting_hr: restingHr,
+      peak_hr: peakHr, hr_1min: oneHr, hr_2min: twoHr, effort_felt: numberOrNull(felt, 1, 10, true), note: note.trim() || null,
+    });
+    if (error) return setStatus("That could not be saved. Please try again.");
+    setResting(""); setPeak(""); setOne(""); setTwo(""); setFelt(""); setNote("");
+    await onChanged();
+    setStatus(`Saved. Your heart rate fell ${peakHr - oneHr} in the first minute${twoHr === null ? "" : ` and ${peakHr - twoHr} in two minutes`}.`);
+  };
+
+  const remove = async (id: string) => {
+    const { error } = await supabase.from("health_heart_tests").delete().eq("id", id);
+    setConfirming(null);
+    if (error) return setStatus("That could not be removed. Please try again.");
+    await onChanged();
+    setStatus("Test removed.");
+  };
+
+  return (
+    <>
+      <p className="muted">
+        After a steady effort, note your heart rate when you stop, then one and two minutes later. The journal works out how far it fell. Do the test the
+        same way each time so the results compare. Help explains the test and what the numbers mean.
+      </p>
+
+      <section aria-labelledby="heart-new-h">
+        <h2 id="heart-new-h">Log a test</h2>
+        <div className="card pad field-row">
+          <label className="field half">
+            <span>Date</span>
+            <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>Machine or exercise</span>
+            <input type="text" list="heart-machines" maxLength={60} placeholder="Such as Treadmill" value={machine} onChange={(e) => setMachine(e.target.value)} />
+            <datalist id="heart-machines">
+              {machines.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field half">
+            <span>Minutes of effort</span>
+            <input type="number" inputMode="decimal" min={0} max={300} step={0.5} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>How you stopped</span>
+            <select value={stop} onChange={(e) => setStop(e.target.value as StopStyle)}>
+              <option value="standing">{STOP_LABELS.standing}</option>
+              <option value="walking">{STOP_LABELS.walking}</option>
+            </select>
+          </label>
+          <label className="field half">
+            <span>Resting heart rate (optional)</span>
+            <input type="number" inputMode="numeric" min={25} max={250} value={resting} onChange={(e) => setResting(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>Heart rate at the end</span>
+            <input type="number" inputMode="numeric" min={40} max={250} value={peak} onChange={(e) => setPeak(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>After 1 minute</span>
+            <input type="number" inputMode="numeric" min={25} max={250} value={one} onChange={(e) => setOne(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>After 2 minutes (optional)</span>
+            <input type="number" inputMode="numeric" min={25} max={250} value={two} onChange={(e) => setTwo(e.target.value)} />
+          </label>
+          <label className="field half">
+            <span>How hard it felt</span>
+            <select value={felt} onChange={(e) => setFelt(e.target.value)}>
+              <option value="">Not set</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? "1 · Very easy" : n === 10 ? "10 · All out" : n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field full">
+            <span>Note</span>
+            <input type="text" maxLength={2000} placeholder="Such as speed and incline, or how you felt" value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button className="btn primary" onClick={() => void save()}>
+            Save the test
+          </button>
+        </div>
+        {status && (
+          <p className="muted small note" role="status">
+            {status}
+          </p>
+        )}
+      </section>
+
+      {tests.length === 0 ? (
+        <div className="card pad muted">No tests yet. Graphs appear here after your first two.</div>
+      ) : (
+        <>
+          <section aria-labelledby="heart-graphs-h">
+            <h2 id="heart-graphs-h">Over time</h2>
+            <p className="muted small">Showing {shownNote}. A bigger drop generally goes with better fitness.</p>
+            <div className="chart-grid-wrap">
+              <TrendChart title="Drop in the first minute" unit="bpm" points={points(dropAt1)} />
+              <TrendChart title="Drop in two minutes" unit="bpm" points={points(dropAt2)} />
+              <TrendChart title="Heart rate at the end of the effort" unit="bpm" points={points((t) => t.peak_hr)} />
+              <TrendChart title="Resting heart rate" unit="bpm" points={points((t) => t.resting_hr)} />
+              <TrendChart title="How hard it felt" unit="of 10" points={points((t) => t.effort_felt)} />
+            </div>
+          </section>
+
+          <section aria-labelledby="heart-list-h">
+            <h2 id="heart-list-h">Every test</h2>
+            <ul className="list">
+              {[...inTestOrder(tests)].reverse().map((t) => (
+                <li key={t.id} className="row measure-row">
+                  <span className="grow">
+                    <strong>{fmtLongDate(t.tested_on)}</strong>
+                    <span className="muted small app-meta">
+                      {t.machine}
+                      {t.effort_minutes !== null ? `, ${t.effort_minutes} min` : ""} · {STOP_LABELS[t.stop_style].toLowerCase()}
+                    </span>
+                    <span className="small app-meta">{testSentence(t)}</span>
+                    {t.note && <span className="muted small app-meta">{t.note}</span>}
+                  </span>
+                  {confirming === t.id ? (
+                    <>
+                      <button className="btn" onClick={() => setConfirming(null)}>
+                        Keep
+                      </button>
+                      <button className="btn danger" onClick={() => void remove(t.id)}>
+                        Remove
+                      </button>
+                    </>
+                  ) : (
+                    <button className="icon-btn" aria-label={`Remove the test from ${fmtLongDate(t.tested_on)}`} onClick={() => setConfirming(t.id)}>
+                      <Trash2 size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </>
   );
 }
 

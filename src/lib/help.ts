@@ -72,7 +72,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
   },
   health: {
     title: "Health",
-    intro: "A one-minute check-in each day, weight and waist now and then, and the trends to show your doctor.",
+    intro: "A one-minute check-in each day, heart recovery tests from the gym, weight and waist, and the trends and graphs to show your doctor.",
     sections: [
       { heading: "Check-in", items: [
         "For each of Liver, Kidneys and Back, tap the worst the pain got that day: None, Small, Medium or Large. Tap the same one again to clear it.",
@@ -83,7 +83,34 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Each area has a strip of squares, one per day, darker for more pain, with the count of None, Small, Medium and Large days beside it.",
         "Under each strip is a plain count: Medium or Large days in the last 14 against the 14 before. Days you did not log are left out of both.",
         "“Week by week” lines up harder days with average sleep, movement and alcoholic drinks, so you can see what goes with a bad week.",
-        "“Print for my doctor” prints the strips, the weeks, and every logged day. Choose “Save as PDF” to keep or send a copy.",
+        "“Print for my doctor” prints the strips, the weeks, the graphs, every heart recovery test and every logged day. Choose “Save as PDF” to keep or send a copy.",
+        "Choose the last 30 days, 90 days or 1 year. The strips, the weeks and the check-in graphs follow that choice.",
+      ] },
+      { heading: "Reading the graphs", items: [
+        "Each graph shows one thing over time, with dates along the bottom and the values up the side. The latest value is written above the graph.",
+        "Point at a graph, tap it, or click it and use the left and right arrow keys, to read the value on any day. “Show as a table” lists every value.",
+        "Points sit where their dates fall, so a stretch you did not log shows as a gap between points, not as a change.",
+        "The side scale fits the values you entered and does not start at zero, so a small change can look steep. Read the numbers, not the slope.",
+        "Weight, waist and heart recovery graphs show your whole history. The check-in graphs show the days you chose.",
+        "The graphs show what you logged. They do not explain it; a pattern is something to raise with your doctor, not a finding.",
+      ] },
+      { heading: "Heart recovery: what it is", items: [
+        "Heart recovery is how far your heart rate falls after you stop exercising. The journal subtracts the one-minute and two-minute readings from the reading at the end of the effort.",
+        "A bigger drop generally goes with better fitness, and it tends to grow over weeks of regular exercise. One test tells you little; the line over six to eight weeks tells you more.",
+        "A drop of about 12 beats or fewer in the first minute is a commonly cited flag. It is something to mention to your doctor, not something to judge yourself.",
+        "Some medicines change heart rate and so change these numbers. Ask your doctor whether yours do, and how hard you should push.",
+      ] },
+      { heading: "Heart recovery: doing the test", items: [
+        "Use the same machine each time. Warm up for about five minutes, then hold a steady, brisk effort for a set time such as ten minutes: hard enough that talking is difficult, not all out.",
+        "Note your heart rate as you stop. Then stand still or walk slowly, the same way every time, and note it again at one minute and at two minutes.",
+        "A chest strap reads more accurately than a wrist or the machine's hand grips. Whatever you use, use the same one each time.",
+        "Stop, and tell your doctor, if you have chest pain, dizziness or unusual shortness of breath.",
+      ] },
+      { heading: "Heart recovery: logging it", items: [
+        "Enter the date, the machine, the minutes of effort, how you stopped, and the readings. Resting heart rate, the two-minute reading and how hard it felt are optional.",
+        "Resting heart rate is best taken sitting quietly before you warm up. A lower resting rate over time also goes with better fitness.",
+        "The graphs draw only the tests done the same way as your latest one: same machine, same way of stopping. Other tests stay in the list. A different machine or a different stop changes the numbers for reasons that have nothing to do with fitness.",
+        "The trash button removes a test. To correct one, remove it and log it again.",
       ] },
       { heading: "Weight and waist", items: [
         "Enter either or both, with the date. Once a week, on the same morning, compares fairly.",
@@ -395,6 +422,10 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I log my pain for the day?", answer: "Health, Check-in. Tap None, Small, Medium or Large for Liver, Kidneys and Back, then “Save the check-in”.", topic: "health" },
   { question: "How do I see whether my pain is improving?", answer: "Health, Trends. Each area shows a strip of days and the count of Medium or Large days in the last 14 against the 14 before.", topic: "health" },
   { question: "How do I show my health log to my doctor?", answer: "Health, Trends, choose 30 or 90 days, then “Print for my doctor”. Pick “Save as PDF” to keep or send it.", topic: "health" },
+  { question: "How do I log a heart recovery test?", answer: "Health, Heart recovery. Enter the machine, how you stopped, and your heart rate at the end, after 1 minute and after 2 minutes, then “Save the test”.", topic: "health" },
+  { question: "What is heart recovery and what is a good number?", answer: "It is how far your heart rate falls after you stop exercising. A bigger drop generally goes with better fitness. A drop of about 12 or fewer in the first minute is worth mentioning to your doctor. Open Health help for the full explanation.", topic: "health" },
+  { question: "How do I read the health graphs?", answer: "Each graph shows one thing over time. Point at it, tap it, or use the arrow keys to read a day's value; “Show as a table” lists them all. The side scale does not start at zero, so read the numbers.", topic: "health" },
+  { question: "Why is a heart test missing from the graph?", answer: "The graphs draw only tests done the same way as your latest one: same machine, same way of stopping. Every test is still in the list under the graphs.", topic: "health" },
   { question: "How do I record my weight?", answer: "Health, Weight and waist. Enter the date and either number, then “Save the measurement”.", topic: "health" },
   { question: "Where do I keep the case document?", answer: "Reference. Add the file with its title and year; add the new one each year.", topic: "reference" },
   { question: "How do I make something repeat?", answer: "When adding a new entry, choose how often under Repeats. A task needs a first due date.", topic: "entry" },
