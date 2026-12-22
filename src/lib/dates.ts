@@ -30,6 +30,25 @@ export function addDays(dateStr: string, n: number): string {
   return localDateStr(d);
 }
 
+/**
+ * For a date that has already passed: the next time that month and day comes round,
+ * on or after `today`. Null when the date is today or later, or is not a real date.
+ * Used to catch a future appointment saved with last year's or this year's number.
+ */
+export function sameDayAhead(dateStr: string, today: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || dateStr >= today) return null;
+  const month = Number(dateStr.slice(5, 7));
+  const dayOfMonth = Number(dateStr.slice(8, 10));
+  for (let year = Number(today.slice(0, 4)); year <= Number(today.slice(0, 4)) + 8; year++) {
+    const candidate = new Date(year, month - 1, dayOfMonth);
+    // February 29 only exists in leap years; skip the years it would roll into March.
+    if (candidate.getMonth() !== month - 1) continue;
+    const text = localDateStr(candidate);
+    if (text >= today) return text;
+  }
+  return null;
+}
+
 /** Whole days from a to b (b - a), by local calendar date. */
 export function dayDiff(a: string, b: string): number {
   const ms = parseLocalDate(b).getTime() - parseLocalDate(a).getTime();

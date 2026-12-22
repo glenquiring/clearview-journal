@@ -1,11 +1,11 @@
 // Path: src/views/YearView.tsx   Change type: NEW
-// Twelve months of milestones and hard deadlines, by fiscal year (July to June) or calendar year.
+// Twelve months of milestones, hard deadlines and appointments, by fiscal year (July to June) or calendar year.
 
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { SheetTarget } from "../components/EntrySheet";
-import { fmtMonthYear, localDateStr, monthKey, parseLocalDate } from "../lib/dates";
-import { planMonths, planYearOf, YearMode } from "../lib/ledger";
+import { fmtClock, fmtMonthYear, localDateStr, monthKey, parseLocalDate } from "../lib/dates";
+import { planMonths, planYearOf, upcomingAppointments, YearMode } from "../lib/ledger";
 import { useLedger } from "../lib/store";
 
 const MODE_KEY = "cj_year_mode";
@@ -19,7 +19,7 @@ function storedMode(): YearMode {
 }
 
 export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => void }) {
-  const { visible } = useLedger();
+  const { visible, blocks } = useLedger();
   const today = localDateStr();
   const [mode, setModeState] = useState<YearMode>(storedMode);
   const [year, setYear] = useState(() => planYearOf(today, storedMode()));
@@ -38,6 +38,11 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
   const dated = visible.filter(
     (c) => c.due_date && (c.kind === "milestone" || (c.kind === "task" && c.priority_flag === "hard_deadline")),
   );
+  // Appointments sit in their month too. One that repeats shows once, at its next date.
+  const appointments = [
+    ...upcomingAppointments(visible.filter((c) => !c.repeat_id), blocks, "0000-01-01"),
+    ...upcomingAppointments(visible, blocks, today).filter((row) => row.repeats),
+  ].sort((a, b) => (a.block.starts_at < b.block.starts_at ? -1 : 1));
   const months = planMonths(year, mode);
   const title = mode === "fiscal" ? `FY ${year}–${String(year + 1).slice(2)}` : String(year);
 
@@ -78,16 +83,27 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
           const items = dated
             .filter((c) => (c.due_date as string).startsWith(key))
             .sort((a, b) => (a.due_date as string).localeCompare(b.due_date as string));
+          const appts = appointments.filter((row) => row.day.startsWith(key));
           const isCurrent = today.startsWith(key);
           return (
             <section key={key} className={isCurrent ? "month is-today" : "month"} aria-label={fmtMonthYear(y, month)}>
               <h2>{fmtMonthYear(y, month)}</h2>
-              {items.length === 0 && <p className="week-empty">No milestones</p>}
+              {items.length === 0 && appts.length === 0 && <p className="week-empty">Nothing dated</p>}
               {items.map((c) => (
                 <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>
                   <span className="week-time">{parseLocalDate(c.due_date as string).getDate()}</span>
                   <span className={c.done ? "week-title struck" : "week-title"}>{c.title}</span>
                   {c.done ? <Check size={16} aria-label="Done" /> : c.kind === "task" && <span className="pill">Deadline</span>}
+                </button>
+              ))}
+              {appts.map((row) => (
+                <button key={row.block.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
+                  <span className="week-time">{parseLocalDate(row.day).getDate()}</span>
+                  <span className={row.day < today ? "week-title muted" : "week-title"}>
+                    {row.commitment.title}
+                    <span className="muted small app-meta">{fmtClock(row.block.starts_at)}</span>
+                  </span>
+                  <span className="pill">{row.repeats ? "Repeats" : "Appointment"}</span>
                 </button>
               ))}
             </section>

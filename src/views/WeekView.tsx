@@ -1,11 +1,13 @@
-// Path: src/views/WeekView.tsx   Change type: NEW
-// Seven days as compact lists, with planned and actual hours added up from the ledger.
+// Path: src/views/WeekView.tsx   Change type: REPLACEMENT
+// Seven days as compact lists, with planned and actual hours added up from the ledger,
+// a way to jump to any date, and a list of every appointment still ahead.
 
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { SheetTarget } from "../components/EntrySheet";
-import { addDays, fmtClock, fmtDuration, fmtShortDate, fmtWeekday, localDateStr, weekStart } from "../lib/dates";
+import { addDays, fmtClock, fmtDuration, fmtMonthYear, fmtShortDate, fmtWeekday, localDateStr, weekStart } from "../lib/dates";
 import { useDisplay } from "../lib/display";
-import { buildAgenda, dueOn, minutesOnDay, runningBlock } from "../lib/ledger";
+import { buildAgenda, dueOn, minutesOnDay, runningBlock, byMonth, howFarOff, upcomingItems } from "../lib/ledger";
 import { useNow } from "../lib/now";
 import { useLedger } from "../lib/store";
 
@@ -16,8 +18,11 @@ interface Props {
   onOpen: (target: SheetTarget) => void;
 }
 
+type Mode = "week" | "upcoming";
+
 export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
   const { visible, blocks } = useLedger();
+  const [mode, setMode] = useState<Mode>("week");
   const { areaColor } = useDisplay();
   const now = useNow(Boolean(runningBlock(blocks)));
   const today = localDateStr(now);
@@ -28,6 +33,8 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
   const planned = days.reduce((sum, d) => sum + minutesOnDay(shownBlocks, d, "planned", now), 0);
   const actual = days.reduce((sum, d) => sum + minutesOnDay(shownBlocks, d, "actual", now), 0);
   const isThisWeek = start === weekStart(today);
+  const upcoming = upcomingItems(visible, blocks, today);
+  const months = byMonth(upcoming);
 
   return (
     <div className="today">
@@ -55,6 +62,72 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
         </div>
       </header>
 
+      <div className="week-tools">
+        <div className="segmented two block" role="group" aria-label="What to show">
+          <button className={mode === "week" ? "seg on" : "seg"} aria-pressed={mode === "week"} onClick={() => setMode("week")}>
+            Seven days
+          </button>
+          <button className={mode === "upcoming" ? "seg on" : "seg"} aria-pressed={mode === "upcoming"} onClick={() => setMode("upcoming")}>
+            Upcoming ({upcoming.length})
+          </button>
+        </div>
+        {mode === "week" && (
+          <label className="field week-jump">
+            <span>Go to a date</span>
+            <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+          </label>
+        )}
+      </div>
+
+      {mode === "upcoming" && (
+        <section aria-labelledby="upcoming-h" className="upcoming">
+          <h2 id="upcoming-h">Everything dated ahead</h2>
+          {upcoming.length === 0 ? (
+            <div className="card pad muted">Nothing dated ahead. Use + to add an appointment, or give a task a due date.</div>
+          ) : (
+            months.map((group) => (
+              <div key={group.key} className="month upcoming-month">
+                <h3>{fmtMonthYear(Number(group.key.slice(0, 4)), Number(group.key.slice(5, 7)) - 1)}</h3>
+                {group.rows.map((row) => (
+                  <div key={`${row.what}-${row.commitment.id}`} className="upcoming-row">
+                    <button className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
+                      <span className="upcoming-when">
+                        <strong>{fmtWeekday(row.day)}</strong>
+                        <span>
+                          {row.startsAt ? `${fmtClock(row.startsAt)} · ` : ""}
+                          {howFarOff(row.day, today)}
+                        </span>
+                      </span>
+                      <span className="bar" style={{ background: areaColor(row.commitment) }} aria-hidden="true" />
+                      <span className="week-title">
+                        {row.commitment.title}
+                        {(row.commitment.person || row.commitment.location) && (
+                          <span className="muted small app-meta">{[row.commitment.person, row.commitment.location].filter(Boolean).join(" · ")}</span>
+                        )}
+                      </span>
+                      {row.what !== "appointment" && <span className="pill">{row.what === "milestone" ? "Milestone" : "Task due"}</span>}
+                      {row.repeats && <span className="pill">Repeats</span>}
+                    </button>
+                    <button
+                      className="btn small"
+                      aria-label={`Show the week of ${fmtWeekday(row.day)}`}
+                      onClick={() => {
+                        setDay(row.day);
+                        setMode("week");
+                      }}
+                    >
+                      Week
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))
+          )}
+          <p className="muted small">Appointments, milestones, and open tasks with a due date. Anything that repeats is listed once, at its next date.</p>
+        </section>
+      )}
+
+      {mode === "week" && (
       <div className="week-grid">
         {days.map((d) => {
           const agenda = buildAgenda(visible, blocks, d, now);
@@ -89,6 +162,7 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

@@ -622,3 +622,20 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
   .chart-axis { fill: #333; }
   .chart-tip, .chart-cross { display: none; }
 }
+
+/* ---------- Week: tools and the Upcoming list ---------- */
+.week-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.week-tools .segmented { flex: 1 1 260px; }
+.week-jump { flex: 0 1 190px; margin: 0; }
+.upcoming { display: flex; flex-direction: column; gap: 10px; }
+.upcoming-month h3 { margin: 0; padding: 10px 8px 6px; font-size: 15px; }
+.upcoming-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+.upcoming-row .week-item { border-top: 0; flex: 1; min-width: 0; }
+.upcoming-when { display: flex; flex-direction: column; flex: 0 0 132px; font-size: 12px; color: var(--sub); }
+.upcoming-when strong { font-size: 14px; color: var(--ink); }
+@media (max-width: 520px) {
+  .upcoming-row .week-item { flex-wrap: wrap; }
+  .upcoming-when { flex-basis: 100%; flex-direction: row; gap: 8px; align-items: baseline; }
+  .upcoming-row .week-item .bar { display: none; }
+}
+.field-warning { flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--warn-soft); color: var(--ink); border: 1px solid var(--warn); border-radius: 10px; padding: 8px 10px; font-size: 14px; }

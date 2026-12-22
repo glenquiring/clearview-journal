@@ -225,3 +225,108 @@ export function withoutFutureRepeats(tasks: Commitment[], today: string): Commit
   }
   return tasks.filter((t) => !t.repeat_id || t.done || (t.repeat_on ?? "") <= today || next.get(t.repeat_id) === t.repeat_on);
 }
+
+export interface UpcomingAppointment {
+  commitment: Commitment;
+  block: TimeBlock;
+  /** The local date it starts on. */
+  day: string;
+  /** True when this is the next occurrence of an appointment that repeats. */
+  repeats: boolean;
+}
+
+/**
+ * Every appointment still ahead, soonest first, from `fromDay` on.
+ * An appointment that repeats is listed once, at its next occurrence, so a weekly
+ * meeting does not bury the one-off appointment six months out.
+ */
+export function upcomingAppointments(commitments: Commitment[], blocks: TimeBlock[], fromDay: string): UpcomingAppointment[] {
+  const byId = new Map(commitments.filter((c) => c.kind === "appointment").map((c) => [c.id, c]));
+  const rows: UpcomingAppointment[] = [];
+  for (const block of blocks) {
+    if (block.kind !== "planned") continue;
+    const commitment = byId.get(block.commitment_id);
+    if (!commitment) continue;
+    const day = isoToLocalDate(block.starts_at);
+    if (day < fromDay) continue;
+    rows.push({ commitment, block, day, repeats: Boolean(commitment.repeat_id) });
+  }
+  rows.sort((a, b) => (a.block.starts_at < b.block.starts_at ? -1 : a.block.starts_at > b.block.starts_at ? 1 : 0));
+  const seenRepeat = new Set<string>();
+  return rows.filter((row) => {
+    const repeat = row.commitment.repeat_id;
+    if (!repeat) return true;
+    if (seenRepeat.has(repeat)) return false;
+    seenRepeat.add(repeat);
+    return true;
+  });
+}
+
+/** The same list split by month, in order, for a heading per month. */
+export function groupByMonth(rows: UpcomingAppointment[]): { key: string; rows: UpcomingAppointment[] }[] {
+  const groups: { key: string; rows: UpcomingAppointment[] }[] = [];
+  for (const row of rows) {
+    const key = row.day.slice(0, 7);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.rows.push(row);
+    else groups.push({ key, rows: [row] });
+  }
+  return groups;
+}
+
+/** "in 3 days", "tomorrow", "in 26 weeks": how far off a day is, in the plainest unit. */
+export function howFarOff(day: string, today: string): string {
+  const days = dayDiff(today, day);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days < 14) return `in ${days} days`;
+  if (days < 70) return `in ${Math.round(days / 7)} weeks`;
+  return `in ${Math.round(days / 30.44)} months`;
+}
+
+export interface UpcomingItem {
+  commitment: Commitment;
+  /** The local date it falls on. */
+  day: string;
+  /** When it starts, for an appointment; null for a task due or a milestone, which have no time of day. */
+  startsAt: string | null;
+  what: "appointment" | "task" | "milestone";
+  repeats: boolean;
+}
+
+/**
+ * Everything pinned to a date from `today` on, soonest first: appointments, milestones,
+ * and open tasks with a due date. Within a day, untimed items come first, then by time.
+ * Anything that repeats is listed once, at its next date.
+ */
+export function upcomingItems(commitments: Commitment[], blocks: TimeBlock[], today: string): UpcomingItem[] {
+  const items: UpcomingItem[] = upcomingAppointments(commitments, blocks, today).map((row) => ({
+    commitment: row.commitment, day: row.day, startsAt: row.block.starts_at, what: "appointment", repeats: row.repeats,
+  }));
+  const dated = commitments.filter((c) => (c.kind === "task" || c.kind === "milestone") && !c.done && c.due_date && c.due_date >= today);
+  const seenRepeat = new Set<string>();
+  for (const c of [...dated].sort((a, b) => ((a.due_date as string) < (b.due_date as string) ? -1 : 1))) {
+    if (c.repeat_id) {
+      if (seenRepeat.has(c.repeat_id)) continue;
+      seenRepeat.add(c.repeat_id);
+    }
+    items.push({ commitment: c, day: c.due_date as string, startsAt: null, what: c.kind === "milestone" ? "milestone" : "task", repeats: Boolean(c.repeat_id) });
+  }
+  return items.sort((a, b) => {
+    if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+    if (a.startsAt === null || b.startsAt === null) return a.startsAt === b.startsAt ? a.commitment.title.localeCompare(b.commitment.title) : a.startsAt === null ? -1 : 1;
+    return a.startsAt < b.startsAt ? -1 : a.startsAt > b.startsAt ? 1 : 0;
+  });
+}
+
+/** Any list of dated rows split by month, in order. */
+export function byMonth<T extends { day: string }>(rows: T[]): { key: string; rows: T[] }[] {
+  const groups: { key: string; rows: T[] }[] = [];
+  for (const row of rows) {
+    const key = row.day.slice(0, 7);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.rows.push(row);
+    else groups.push({ key, rows: [row] });
+  }
+  return groups;
+}

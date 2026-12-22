@@ -221,6 +221,16 @@ Entries added this way carry `source` (for example `duet`) and show "added by Du
 
 Phase 4 (promises) is built and tested but not in this repository yet.
 
+## Seeing what is ahead (added December 22, 2026)
+
+- **Week → Upcoming:** every appointment, milestone and open task with a due date from today on, soonest
+  first, under a heading per month, with how far off each is. Anything that repeats is listed once.
+- **Week → Go to a date:** jumps to the week holding any date.
+- **Year plan:** now shows appointments in their month, beside milestones and hard deadlines.
+- **Entry form:** an appointment or milestone dated in the past shows a warning and a one-press change to
+  the next time that day comes round. This catches a future appointment saved with the wrong year, which
+  would otherwise be hidden: time blocks older than the loading window are not loaded.
+
 ## Health log (added December 21, 2026)
 
 A Health screen with three parts:

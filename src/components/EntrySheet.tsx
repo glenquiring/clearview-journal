@@ -3,7 +3,7 @@
 
 import { CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { combine, fmtClock, fmtDuration, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr } from "../lib/dates";
+import { combine, fmtClock, fmtDuration, fmtLongDate, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr, sameDayAhead } from "../lib/dates";
 import { fmtMoney, sumCents } from "../lib/expenses";
 import { labelsForArea } from "../lib/labels";
 import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
@@ -104,6 +104,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
 
   const hasSubcategories = ledger.tags.some((t) => t.kind === "subcategory" && (!t.area_id || t.area_id === (areaId || null)));
   const timed = kind === "appointment" || (kind === "log" && (!existing || Boolean(single)));
+  const passedFix = sameDayAhead(date, localDateStr());
   const isRunningHere = actual.some((b) => b.ends_at === null);
 
   const save = async (e: FormEvent) => {
@@ -254,6 +255,15 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                 <span>Date</span>
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </label>
+              {/* An appointment or milestone in the past is nearly always the wrong year. Say so before it is saved. */}
+              {kind !== "log" && passedFix && (
+                <p className="field-warning" role="alert">
+                  <span>{fmtLongDate(date)} has already passed.</span>
+                  <button type="button" className="btn small" onClick={() => setDate(passedFix)}>
+                    Change to {fmtLongDate(passedFix)}
+                  </button>
+                </p>
+              )}
               {timed && (
                 <>
                   <label className="field half">

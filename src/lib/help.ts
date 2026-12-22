@@ -147,9 +147,15 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Today is outlined. Each day shows its planned hours.",
       ] },
       { heading: "Moving around", items: [
-        "The arrows move a week at a time.",
+        "The arrows move a week at a time. “Go to a date” jumps straight to the week holding any date, however far off.",
         "Select a day's heading to open that day in Today.",
         "Select any entry to open it.",
+      ] },
+      { heading: "Upcoming: everything dated ahead", items: [
+        "Press “Upcoming” to list every appointment, milestone and open task with a due date from today on, soonest first, under a heading for each month. The number on the button is how many there are.",
+        "Each line shows the day, the time if it has one, and how far off it is. Select it to open the entry, or press “Week” to see that week.",
+        "Anything that repeats is listed once, at its next date, so a weekly meeting does not crowd out the appointment six months away.",
+        "If something you scheduled is missing, check its year. An appointment saved with a date that has passed does not appear here.",
       ] },
     ],
     tip: "Tasks with no due date do not appear in Week. Give a task a due date to see it here.",
@@ -273,7 +279,8 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     intro: "Your development year, month by month: what is pinned to a date.",
     sections: [
       { heading: "What shows here", items: [
-        "Milestones, and tasks marked Hard deadline.",
+        "Milestones, tasks marked Hard deadline, and appointments, each in its month.",
+        "An appointment that repeats shows once, at its next date.",
         "Switch between the fiscal year (July to June) and the calendar year. Your choice is remembered on this device.",
         "The arrows move a year at a time. The current month is outlined.",
       ] },
@@ -433,6 +440,9 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I stop Claude reading my tasks?", answer: "Settings, Connected apps, “Remove access” beside Claude. It is cut off at once.", topic: "settings" },
   { question: "What can a connected app such as Claude see?", answer: "Your tasks only: title, area, priority, due date, categories, subcategories, tags and notes. It cannot see your calendar, time, expenses or documents.", topic: "settings" },
   { question: "How do I let Claude add tasks or mark them done?", answer: "Settings, Connected apps, tick “Allow adding and completing tasks” beside Claude. It is off until you tick it, and it never allows editing or deleting.", topic: "settings" },
+  { question: "How do I see appointments months from now?", answer: "Week, then “Upcoming”: every appointment, milestone and dated task ahead, soonest first, by month. Or use “Go to a date” on Week, or open Year plan.", topic: "week" },
+  { question: "Why does the form say my date has already passed?", answer: "The date you chose for an appointment or milestone is before today, which usually means the year is wrong. Press the button beside the message to move it to the next time that day comes round, or leave it if you meant it.", topic: "entry" },
+  { question: "How do I jump to a date far in the future?", answer: "Week, “Go to a date”. Pick the date and the week holding it opens.", topic: "week" },
   { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },
   { question: "How do I make a timesheet for my director?", answer: "Reports, choose the dates and the Work area, choose the Timesheet layout, then Print. It shows hours by category and counts of calls and visits, with no names.", topic: "reports" },
   { question: "How do I print or save a report?", answer: "Open Reports, choose the dates, press Print, and pick “Save as PDF” to keep a copy.", topic: "reports" },
