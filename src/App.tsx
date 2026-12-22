@@ -1,6 +1,6 @@
 // Path: src/App.tsx   Change type: REPLACEMENT (Journal and Reference screens)
 import { Session } from "@supabase/supabase-js";
-import { BarChart3, BookOpen, CalendarDays, NotebookPen, CircleHelp, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, HeartPulse, NotebookPen, CircleHelp, CalendarRange, CheckSquare, FileInput, Flag, Menu, Mic, Search, Settings as SettingsIcon, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import CommandBar from "./components/CommandBar";
 import HelpPanel from "./components/HelpPanel";
@@ -22,6 +22,7 @@ import ExpensesView from "./views/ExpensesView";
 import ImportView from "./views/ImportView";
 import JournalView from "./views/JournalView";
 import MoreView from "./views/MoreView";
+import HealthView from "./views/HealthView";
 import ReferenceView from "./views/ReferenceView";
 import ReportsView from "./views/ReportsView";
 import SearchView from "./views/SearchView";
@@ -31,7 +32,7 @@ import TodayView from "./views/TodayView";
 import WeekView from "./views/WeekView";
 import YearView from "./views/YearView";
 
-type View = "today" | "journal" | "reference" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
+type View = "today" | "journal" | "health" | "reference" | "week" | "tasks" | "expenses" | "more" | "year" | "reports" | "search" | "capture" | "import" | "settings";
 interface NavItem {
   view: View;
   label: string;
@@ -51,6 +52,7 @@ const SIDE_MAIN: NavItem[] = [
 const SIDE_REST: NavItem[] = [
   { view: "year", label: "Year plan", Icon: Flag },
   { view: "import", label: "Outlook", Icon: FileInput },
+  { view: "health", label: "Health", Icon: HeartPulse },
   { view: "reference", label: "Reference", Icon: BookOpen },
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
@@ -245,6 +247,7 @@ function Shell({ email }: { email: string }) {
         {view === "tasks" && <TasksView onOpen={setSheet} />}
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
         {view === "journal" && <JournalView day={day} setDay={setDay} onOpen={setSheet} />}
+        {view === "health" && <HealthView onBack={back} />}
         {view === "reference" && <ReferenceView onBack={back} />}
         {view === "more" && <MoreView onGo={setView} />}
         {view === "reports" && <ReportsView />}

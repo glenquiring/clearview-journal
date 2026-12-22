@@ -4,7 +4,7 @@
 // screen's help.
 
 export type HelpKey =
-  | "today" | "journal" | "reference" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings" | "more"
+  | "today" | "journal" | "health" | "reference" | "week" | "tasks" | "expenses" | "reports" | "search" | "capture" | "year" | "import" | "settings" | "more"
   | "entry" | "expense" | "commands";
 
 export interface HelpTopic {
@@ -69,6 +69,32 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       ] },
     ],
     tip: "Log a call the moment it ends. A journal filled in from memory on Friday is mostly guesses.",
+  },
+  health: {
+    title: "Health",
+    intro: "A one-minute check-in each day, weight and waist now and then, and the trends to show your doctor.",
+    sections: [
+      { heading: "Check-in", items: [
+        "For each of Liver, Kidneys and Back, tap the worst the pain got that day: None, Small, Medium or Large. Tap the same one again to clear it.",
+        "Add what you like of the rest: hours slept and how rested you felt, energy and mood from 1 to 5, minutes of walking or exercise, whether you sat for a long stretch, alcoholic drinks, glasses of water, and a note.",
+        "Press “Save the check-in”. There is one check-in per day; open any past day with the arrows or the date, change it, and save again.",
+      ] },
+      { heading: "Trends", items: [
+        "Each area has a strip of squares, one per day, darker for more pain, with the count of None, Small, Medium and Large days beside it.",
+        "Under each strip is a plain count: Medium or Large days in the last 14 against the 14 before. Days you did not log are left out of both.",
+        "“Week by week” lines up harder days with average sleep, movement and alcoholic drinks, so you can see what goes with a bad week.",
+        "“Print for my doctor” prints the strips, the weeks, and every logged day. Choose “Save as PDF” to keep or send a copy.",
+      ] },
+      { heading: "Weight and waist", items: [
+        "Enter either or both, with the date. Once a week, on the same morning, compares fairly.",
+        "Saving again on the same date replaces that day's measurement. The trash button removes one.",
+      ] },
+      { heading: "Who can see it", items: [
+        "Only you, signed in. It is not in the timesheet or any report, and the Claude connector cannot reach it.",
+        "It is included in “Download a backup”, so keep that file somewhere private.",
+      ] },
+    ],
+    tip: "Log at the same time each evening. A steady month of check-ins tells your doctor more than memory can.",
   },
   reference: {
     title: "Reference",
@@ -366,6 +392,10 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I log a phone call or a visit?", answer: "Journal, “Log a call or visit”. Choose the kind, who it was with, the outcome, and write your notes. Add a follow-up task in the same form.", topic: "journal" },
   { question: "How do I see where my week went?", answer: "Journal, Week tab: a timesheet by category and day, with each category's share.", topic: "journal" },
   { question: "How do I block time for several things at once?", answer: "Journal, Plan ahead: choose the day, list the blocks with their times, and press “Block the time”.", topic: "journal" },
+  { question: "How do I log my pain for the day?", answer: "Health, Check-in. Tap None, Small, Medium or Large for Liver, Kidneys and Back, then “Save the check-in”.", topic: "health" },
+  { question: "How do I see whether my pain is improving?", answer: "Health, Trends. Each area shows a strip of days and the count of Medium or Large days in the last 14 against the 14 before.", topic: "health" },
+  { question: "How do I show my health log to my doctor?", answer: "Health, Trends, choose 30 or 90 days, then “Print for my doctor”. Pick “Save as PDF” to keep or send it.", topic: "health" },
+  { question: "How do I record my weight?", answer: "Health, Weight and waist. Enter the date and either number, then “Save the measurement”.", topic: "health" },
   { question: "Where do I keep the case document?", answer: "Reference. Add the file with its title and year; add the new one each year.", topic: "reference" },
   { question: "How do I make something repeat?", answer: "When adding a new entry, choose how often under Repeats. A task needs a first due date.", topic: "entry" },
   { question: "How do I stop a repeating entry?", answer: "Open any one of them and press “Stop repeating”. Past and completed ones are kept.", topic: "entry" },

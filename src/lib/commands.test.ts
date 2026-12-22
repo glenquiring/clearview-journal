@@ -36,7 +36,7 @@ describe("command bar", () => {
     expect(first("go to week").action).toEqual({ type: "go", view: "week" });
     expect(first("open the year plan").action).toEqual({ type: "go", view: "year" });
     expect(first("sett").action).toEqual({ type: "go", view: "settings" });
-    expect(matchCommands("", ctx)).toHaveLength(12);
+    expect(matchCommands("", ctx)).toHaveLength(13);
     expect(first("journal").action).toEqual({ type: "go", view: "journal" });
     expect(first("log a call").action).toEqual({ type: "go", view: "journal" });
     expect(first("case document").action).toEqual({ type: "go", view: "reference" });

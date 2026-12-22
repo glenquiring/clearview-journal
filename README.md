@@ -221,6 +221,23 @@ Entries added this way carry `source` (for example `duet`) and show "added by Du
 
 Phase 4 (promises) is built and tested but not in this repository yet.
 
+## Health log (added December 21, 2026)
+
+A Health screen with three parts:
+
+- **Check-in:** one per day. Pain in three areas (Liver, Kidneys, Back) as None, Small, Medium or Large, the
+  worst of the day; hours slept and how rested; energy and mood from 1 to 5; minutes of movement and whether
+  there was a long stretch of sitting; alcoholic drinks, glasses of water, and notes. Any past day can be
+  opened and changed.
+- **Trends:** a strip of days for each area, counts of each level, Medium or Large days in the last 14
+  against the 14 before, a week-by-week table beside sleep, movement and drinks, and a page to print.
+- **Weight and waist:** dated measurements in pounds and inches.
+
+Tables `health_days` (one row per day) and `health_measures`, migration `012_health.sql`, with the same
+owner-only rule and connected-app refusal as every other table. Nothing derived is stored. The health log
+is in the backup file; restoring a backup made before it existed leaves the health log untouched. It is not
+in Reports, the Timesheet or the MCP server.
+
 ## MCP server (read tasks; add, complete and reopen behind a switch)
 
 `supabase/functions/mcp` lets Claude work with the journal's tasks after the owner signs in once.

@@ -548,3 +548,44 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 .app-row { flex-wrap: wrap; }
 .app-meta { display: block; }
 .app-switch { flex-basis: 100%; order: 3; margin: 0; }
+
+/* ---------- Health log ---------- */
+.health-day { display: flex; align-items: flex-end; gap: 8px; }
+.health-pain { display: flex; flex-direction: column; gap: 12px; }
+.pain-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pain-name { font-weight: 700; flex: 0 0 72px; }
+.segmented.pain { grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 260px; }
+.segmented.pain .seg { font-size: 14px; padding-left: 2px; padding-right: 2px; }
+.health-save { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.health-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.health-tools .segmented { flex: 1 1 240px; }
+.strip-block + .strip-block { margin-top: 16px; }
+.strip-title { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 6px; }
+.strip { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; }
+.cell { display: inline-block; aspect-ratio: 1; min-width: 6px; border-radius: 3px; border: 1px solid var(--line); box-sizing: border-box; }
+.cell.pain-none { background: var(--card); border-color: var(--sub); }
+.cell.pain-small { background: color-mix(in srgb, var(--warn) 28%, var(--card)); border-color: color-mix(in srgb, var(--warn) 45%, var(--card)); }
+.cell.pain-medium { background: color-mix(in srgb, var(--warn) 62%, var(--card)); border-color: var(--warn); }
+.cell.pain-large { background: var(--warn); border-color: var(--warn); }
+.cell.pain-blank { background: transparent; border-style: dashed; }
+.strip-compare { margin: 6px 0 0; }
+.strip-key { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.key-items { display: flex; gap: 10px; flex-wrap: wrap; }
+.key-item { display: inline-flex; align-items: center; gap: 4px; }
+.key-item .cell { width: 12px; }
+.measure-row { align-items: center; }
+.print-only { display: none; }
+@media print {
+  .print-only { display: block; }
+  .health-print-head h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .cell { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .cell.pain-none { background: #fff; border-color: #666; }
+  .cell.pain-small { background: #ddd; border-color: #999; }
+  .cell.pain-medium { background: #888; border-color: #666; }
+  .cell.pain-large { background: #000; border-color: #000; }
+  .cell.pain-blank { border-color: #bbb; }
+  .health .card { border-color: #999; }
+}
+.table-scroll { overflow-x: auto; }
+@media (max-width: 600px) { .strip { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; } }
+@media print { .strip { grid-template-columns: repeat(30, minmax(0, 1fr)); } }

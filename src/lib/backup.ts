@@ -16,6 +16,8 @@ const TABLES = [
   "commitment_tags",
   "expense_lines",
   "expense_photos",
+  "health_days",
+  "health_measures",
 ] as const;
 type TableName = (typeof TABLES)[number];
 
@@ -25,6 +27,7 @@ const GENERATED: Partial<Record<TableName, string[]>> = { expense_lines: ["total
 const ANY_ROW: Record<TableName, string> = {
   areas: "id", expense_categories: "id", tags: "id", repeats: "id", commitments: "id", time_blocks: "id",
   commitment_tags: "commitment_id", expense_lines: "id", expense_photos: "id",
+  health_days: "day", health_measures: "id",
 };
 const PAGE = 1000;
 const CHUNK = 500;
@@ -37,6 +40,8 @@ export interface BackupFile {
   exported_at: string;
   tables: Record<TableName, Row[]>;
   settings: Row | null;
+  /** Tables the file was made without, because it predates them. Restoring leaves those alone. */
+  absent?: TableName[];
 }
 
 async function readAll(table: TableName): Promise<Row[]> {
@@ -76,15 +81,17 @@ export function parseBackup(text: string): BackupFile {
   }
   if (file.version !== 1) throw new Error("That backup was made by a newer version of the journal.");
   const tables = {} as Record<TableName, Row[]>;
+  const absent: TableName[] = [];
   for (const table of TABLES) {
-    // A backup made before a table existed simply has no rows for it.
+    // A backup made before a table existed has no rows for it, and restoring must not empty that table.
+    if (!(table in (file.tables as Record<string, unknown>))) absent.push(table);
     const rows = (file.tables as Record<string, unknown>)[table] ?? [];
     if (!Array.isArray(rows) || rows.some((r) => typeof r !== "object" || r === null)) {
       throw new Error(`That backup is damaged (${table}).`);
     }
     tables[table] = rows as Row[];
   }
-  return { app: "clearview-journal", version: 1, exported_at: String(file.exported_at ?? ""), tables, settings: (file.settings as Row | null) ?? null };
+  return { app: "clearview-journal", version: 1, exported_at: String(file.exported_at ?? ""), tables, settings: (file.settings as Row | null) ?? null, absent };
 }
 
 /** A row ready to insert: without its owner (the database sets that) or generated columns. */
@@ -100,12 +107,15 @@ export function cleanRow(table: TableName, row: Row): Row {
  * Not all-or-nothing: if it stops part way, run it again with the same file.
  */
 export async function restoreBackup(backup: BackupFile, onStep: (message: string) => void): Promise<void> {
+  const kept = new Set(backup.absent ?? []);
   for (const table of [...TABLES].reverse()) {
+    if (kept.has(table)) continue;
     onStep(`Clearing ${table.replace(/_/g, " ")}…`);
     const cleared = await supabase.from(table).delete().not(ANY_ROW[table], "is", null);
     if (cleared.error) throw new Error(cleared.error.message);
   }
   for (const table of TABLES) {
+    if (kept.has(table)) continue;
     const rows = backup.tables[table].map((row) => cleanRow(table, row));
     for (let i = 0; i < rows.length; i += CHUNK) {
       onStep(`Restoring ${table.replace(/_/g, " ")} (${Math.min(i + CHUNK, rows.length)} of ${rows.length})…`);
