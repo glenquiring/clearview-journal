@@ -23,7 +23,7 @@ import {
   Outcome,
 } from "./types";
 
-const AREA_COLS = "id,name,color,sort_order";
+const AREA_COLS = "id,name,color,sort_order,asks_purpose";
 const COMMITMENT_COLS =
   "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome,source,starred_on,count_target";
 const REPEAT_COLS =
@@ -141,7 +141,7 @@ interface LedgerContext extends Snapshot {
   /** Books time to work on a task. It shows in the schedule. */
   bookTime: (taskId: string, span: Span) => Promise<boolean>;
   addArea: (name: string, color: AreaColor) => Promise<boolean>;
-  updateArea: (id: string, patch: Partial<Pick<Area, "name" | "color">>) => Promise<boolean>;
+  updateArea: (id: string, patch: Partial<Pick<Area, "name" | "color" | "asks_purpose">>) => Promise<boolean>;
   deleteArea: (id: string) => Promise<boolean>;
   setTheme: (theme: ThemeName) => Promise<boolean>;
   /** Shows one area, or all of them when null. */

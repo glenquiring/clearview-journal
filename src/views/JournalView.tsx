@@ -7,7 +7,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { SheetTarget } from "../components/EntrySheet";
 import TagPicker from "../components/TagPicker";
 import { addDays, combine, fmtClock, fmtDuration, fmtLongDate, fmtShortDate, fmtWeekday, isoToLocalDate, localDateStr, parseLocalDate, weekStart } from "../lib/dates";
-import { labelsForArea } from "../lib/labels";
+import { asksPurpose, labelsForArea } from "../lib/labels";
 import { byCategory, journalDay, JournalRow, nowTime, spanEnding, weekSheet } from "../lib/journal";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
@@ -218,6 +218,8 @@ function LogForm({ day, contact, span }: { day: string; contact: boolean; span: 
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const asks = asksPurpose(ledger.areas, areaId || null);
+  const labels = asks ? labelsForArea(ledger.tags, tagIds, areaId || null) : [];
   const minutes = start && end && end > start ? (combine(day, end).getTime() - combine(day, start).getTime()) / 60_000 : 0;
 
   const save = async (e: FormEvent) => {
@@ -235,14 +237,14 @@ function LogForm({ day, contact, span }: { day: string; contact: boolean; span: 
       area_id: areaId || null,
       person: contact ? person : null,
       notes,
-      tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null),
+      tag_ids: labels,
       contact_type: contact ? contactType : null,
       outcome: contact && outcome ? outcome : null,
       actual: { start: combine(day, start), end: combine(day, end) },
     });
     let task = false;
     if (ok && contact && followUp.trim()) {
-      task = await ledger.addCommitment({ kind: "task", title: followUp.trim(), area_id: areaId || null, person, due_date: followDue || null, tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null).filter((id) => ledger.tags.find((t) => t.id === id)?.kind !== "tag") });
+      task = await ledger.addCommitment({ kind: "task", title: followUp.trim(), area_id: areaId || null, person, due_date: followDue || null, tag_ids: labels.filter((id) => ledger.tags.find((t) => t.id === id)?.kind !== "tag") });
     }
     if (ok) {
       setSaved(`Logged ${fmtDuration(Math.round(minutes))}: ${title}.${task ? " Follow-up task added." : ""}`);
@@ -323,13 +325,13 @@ function LogForm({ day, contact, span }: { day: string; contact: boolean; span: 
         ))}
         <span className="muted small log-length">{minutes > 0 ? `${fmtDuration(Math.round(minutes))} in all` : ""}</span>
       </div>
-      <div className="field-row">
+      {asks && <div className="field-row">
         <TagPicker kind="category" value={tagIds} onChange={setTagIds} />
         {ledger.tags.some((t) => t.kind === "subcategory" && (!t.area_id || t.area_id === (areaId || null))) && (
           <TagPicker kind="subcategory" areaId={areaId || null} value={tagIds} onChange={setTagIds} />
         )}
         <TagPicker value={tagIds} onChange={setTagIds} />
-      </div>
+      </div>}
       {contact && (
         <>
           <label className="field">
@@ -512,6 +514,8 @@ function PlanTab({ day }: { day: string }) {
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const asks = asksPurpose(ledger.areas, areaId || null);
+  const labels = asks ? labelsForArea(ledger.tags, tagIds, areaId || null) : [];
   const filled = rows.filter((r) => r.title.trim());
   const change = (key: number, patch: Partial<PlanRow>) => setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addRow = () =>
@@ -534,7 +538,7 @@ function PlanTab({ day }: { day: string }) {
     setBusy(true);
     let added = 0;
     for (const r of filled) {
-      if (await ledger.addCommitment({ kind: "appointment", title: r.title.trim(), area_id: areaId || null, tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null), planned: { start: combine(date, r.start), end: combine(date, r.end) } })) added += 1;
+      if (await ledger.addCommitment({ kind: "appointment", title: r.title.trim(), area_id: areaId || null, tag_ids: labels, planned: { start: combine(date, r.start), end: combine(date, r.end) } })) added += 1;
     }
     if (added === filled.length) {
       setSaved(`Blocked ${added} ${added === 1 ? "stretch" : "stretches"} on ${fmtLongDate(date)}. You will see them in Today and Week.`);
@@ -563,13 +567,13 @@ function PlanTab({ day }: { day: string }) {
           </select>
         </label>
       </div>
-      <div className="field-row">
+      {asks && <div className="field-row">
         <TagPicker kind="category" value={tagIds} onChange={setTagIds} />
         {ledger.tags.some((t) => t.kind === "subcategory" && (!t.area_id || t.area_id === (areaId || null))) && (
           <TagPicker kind="subcategory" areaId={areaId || null} value={tagIds} onChange={setTagIds} />
         )}
         <TagPicker value={tagIds} onChange={setTagIds} />
-      </div>
+      </div>}
       <ul className="plan-rows" aria-label="Blocks of time">
         {rows.map((r, i) => (
           <li key={r.key} className="plan-row">

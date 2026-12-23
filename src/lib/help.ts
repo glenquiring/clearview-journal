@@ -337,7 +337,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     intro: "Colors, areas, purposes, activities, expense setup and your data.",
     sections: [
       { heading: "Color theme", items: ["Five themes: Navy and teal, Slate and amber, Forest, Plum, and High contrast. The choice follows you to every device."] },
-      { heading: "Areas", items: ["Areas are the big divisions of your life, such as Work and Personal. Rename them, choose their color, or add one."] },
+      { heading: "Areas", items: ["Areas are the big divisions of your life, such as Work and Personal. Rename them, choose their color, or add one.", "Untick “Ask for purpose and activity” for an area where you want a plain list, such as Personal. Its forms then leave out purpose, part of my job and activity. Labels already on an entry stay."] },
       { heading: "Purposes", items: [
         "A purpose is what an entry's time serves, such as a campaign or a special project. An entry can have several.",
         "Add one in the box under the list. Rename it by typing over its name. The trash button deletes it; its entries stay.",
@@ -494,6 +494,7 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I make a timesheet for my director?", answer: "Reports, choose the dates and the Work area, choose the Timesheet layout, then Print. It shows hours by purpose and counts of calls and visits, with no names.", topic: "reports" },
   { question: "How do I print or save a report?", answer: "Open Reports, choose the dates, press Print, and pick “Save as PDF” to keep a copy.", topic: "reports" },
   { question: "How do I add visit notes after seeing a donor?", answer: "Speak it in, Visit notes, pick the visit, describe what happened, and save the draft.", topic: "capture" },
+  { question: "How do I stop being asked for a purpose or activity?", answer: "Settings, then Areas. Untick “Ask for purpose and activity” for that area.", topic: "settings" },
   { question: "How do I add or delete a purpose or activity?", answer: "Settings, then Purposes or Activities. Type a name in the box and press Add; the trash button deletes one. You can also create either while adding an entry.", topic: "settings" },
   { question: "How do I add the parts of my job?", answer: "Settings, Parts of my job. Type the name, choose the area it belongs to, and press Add. It then appears as a dropdown on entries in that area.", topic: "settings" },
   { question: "How do I see time by purpose?", answer: "Reports, choose the dates, and look at “By purpose” under Time. It shows the hours counted in full, the hours split evenly, and each purpose's share.", topic: "reports" },

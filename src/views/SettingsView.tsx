@@ -123,7 +123,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
 
       <section aria-labelledby="areas-h">
         <h2 id="areas-h">Areas</h2>
-        <p className="muted">Every entry belongs to an area. Deleting an area keeps its entries, with no area.</p>
+        <p className="muted">Every entry belongs to an area. Deleting an area keeps its entries, with no area. Untick “Ask for purpose and activity” where you want a plain list, such as Personal.</p>
         <ul className="list">
           {ledger.areas.map((a) => (
             <AreaRow key={a.id} area={a} />
@@ -272,6 +272,12 @@ function AreaRow({ area }: { area: Area }) {
           <Trash2 size={18} aria-hidden="true" />
         </button>
       )}
+      <label className="area-asks">
+        <input type="checkbox" checked={area.asks_purpose !== false} onChange={(e) => void ledger.updateArea(area.id, { asks_purpose: e.target.checked })} />
+        <span>
+          Ask for purpose and activity<span className="sr-only"> in {area.name}</span>
+        </span>
+      </label>
     </li>
   );
 }

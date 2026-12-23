@@ -17,6 +17,8 @@ export interface Area {
   name: string;
   color: AreaColor;
   sort_order: number;
+  /** Whether its entries are asked for a purpose, a part of my job and an activity. */
+  asks_purpose: boolean;
 }
 
 export interface Commitment {

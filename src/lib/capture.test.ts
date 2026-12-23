@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { captureProblem, normalizeItems, normalizeReceipt, normalizeVisitNotes, validDay, validTime } from "./capture";
 
 const ctx = {
-  areas: [{ id: "a-work", name: "Work", color: "primary" as const, sort_order: 0 }, { id: "a-plan", name: "Development Plan", color: "accent" as const, sort_order: 1 }],
+  areas: [{ id: "a-work", name: "Work", color: "primary" as const, sort_order: 0, asks_purpose: true }, { id: "a-plan", name: "Development Plan", color: "accent" as const, sort_order: 1, asks_purpose: true }],
   categories: [{ id: "c-meals", name: "Meals", sort_order: 0 }, { id: "c-miles", name: "Mileage", sort_order: 1 }],
 };
 

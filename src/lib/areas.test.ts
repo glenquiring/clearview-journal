@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { focusedArea, hiddenFor } from "./areas";
 import { Area } from "./types";
 
-const area = (id: string): Area => ({ id, name: id, color: "primary", sort_order: 0 });
+const area = (id: string): Area => ({ id, name: id, color: "primary", sort_order: 0, asks_purpose: true });
 const areas = [area("work"), area("personal"), area("home")];
 
 describe("showing one area", () => {

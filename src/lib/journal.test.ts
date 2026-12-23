@@ -147,7 +147,7 @@ describe("the timesheet list", () => {
   });
 });
 
-import { labelsForArea } from "./labels";
+import { asksPurpose, labelsForArea } from "./labels";
 
 describe("subcategories", () => {
   it("groups the timesheet by subcategory and can report on one alone", () => {
@@ -169,5 +169,13 @@ describe("subcategories", () => {
     ];
     expect(labelsForArea(tags, ["c", "w", "p", "any", "gone"], "work")).toEqual(["c", "w", "any", "gone"]);
     expect(labelsForArea(tags, ["c", "w", "p"], null)).toEqual(["c"]);
+  });
+});
+
+describe("areas that don't ask for a purpose", () => {
+  const area = (id: string, asks?: boolean) => ({ id, name: id, color: "primary" as const, sort_order: 0, asks_purpose: asks as boolean });
+  it("asks everywhere except where it was turned off", () => {
+    const areas = [area("work", true), area("personal", false), area("old copy")];
+    expect(["work", "personal", "old copy", null].map((id) => asksPurpose(areas, id))).toEqual([true, false, true, true]);
   });
 });

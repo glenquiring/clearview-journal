@@ -157,6 +157,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 .area-row { padding: 6px 8px 6px 0; gap: 8px; }
 .area-row input { flex: 1; min-width: 0; }
 .area-row select { width: auto; }
+.area-row { flex-wrap: wrap; }
+.area-row > input[type="text"] { flex: 1 1 120px; }
+.area-row .area-asks { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding-left: 26px; font-size: 14px; color: var(--sub); }
+.area-row .area-asks input { flex: none; width: 20px; min-height: 0; height: 20px; accent-color: var(--accent); }
 .area-add { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; flex-wrap: wrap; }
 .account { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 

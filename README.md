@@ -343,3 +343,8 @@ connected-app tools keep the old names (category, subcategory, tag, Directive, I
 
 **To add a word or a tip:** edit `glossary.ts` or `tips.ts` only. Keep the number of tips sharing no factor with 12, or
 someone who opens the journal at the same hour each day will never see some of them; a test checks this.
+
+## Plain areas (added December 23, 2026)
+
+- `supabase/migrations/016_area_asks.sql` (NEW) adds `areas.asks_purpose`, on by default. Run it **before** deploying the code.
+- Settings, Areas: untick "Ask for purpose and activity" and that area's forms leave out purpose, part of my job and activity. The rule is `asksPurpose` in `src/lib/labels.ts`. Labels already saved on an entry stay, and still show when it is opened.
