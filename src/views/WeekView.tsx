@@ -92,7 +92,7 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
               <div key={group.key} className="month upcoming-month">
                 <h3>{fmtMonthYear(Number(group.key.slice(0, 4)), Number(group.key.slice(5, 7)) - 1)}</h3>
                 {group.rows.map((row) => (
-                  <div key={`${row.what}-${row.commitment.id}`} className="upcoming-row">
+                  <div key={`${row.what}-${row.commitment.id}-${row.startsAt ?? ""}`} className="upcoming-row">
                     <button className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
                       <span className="upcoming-when">
                         <strong>{fmtWeekday(row.day)}</strong>
@@ -108,7 +108,7 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
                           <span className="muted small app-meta">{[row.commitment.person, row.commitment.location].filter(Boolean).join(" · ")}</span>
                         )}
                       </span>
-                      {row.what !== "appointment" && <span className="pill">{row.what === "milestone" ? "Milestone" : "Task due"}</span>}
+                      {row.what !== "appointment" && <span className="pill">{row.what === "milestone" ? "Milestone" : row.what === "booked" ? "Booked" : "Task due"}</span>}
                       {row.repeats && <span className="pill">Repeats</span>}
                     </button>
                     <button
@@ -126,7 +126,7 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
               </div>
             ))
           )}
-          <p className="muted small">Appointments, milestones, and open tasks with a due date. Anything that repeats is listed once, at its next date.</p>
+          <p className="muted small">Appointments, milestones, open tasks with a due date, and time booked for a task. Anything that repeats is listed once, at its next date.</p>
         </section>
       )}
 

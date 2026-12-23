@@ -305,3 +305,9 @@ Setting it up:
 - [ ] Run a timer on a task with no step finished; today's square is outlined
 - [ ] The next day, an unfinished task says "Carried over"
 - [ ] Settings: download a backup
+
+## Due today and booked time (added December 23, 2026)
+
+- A task joins today's list on its due date, on a day it is booked for, or when a booking went by unfinished. The rule is `listReason` in `src/lib/progress.ts`.
+- "Book time" (`src/components/BookTime.tsx`, NEW) adds a `planned` time block to a task. No migration.
+- Finishing a task hides its bookings on later days (`currentBlocks` in `src/lib/ledger.ts`); the records stay. Finishing a task does not record booked time as time spent.

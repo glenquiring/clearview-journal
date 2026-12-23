@@ -29,13 +29,14 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "The microphone opens Speak it in, where Claude sorts what you say into entries.",
       ] },
       { heading: "Schedule", items: [
-        "Appointments and time logs for the day, in time order. Each shows its planned time and the actual time recorded so far.",
+        "Appointments, time booked for tasks, and time logs for the day, in time order. Each shows its planned time and the actual time recorded so far.",
         "Select an entry to open it, change it, record time, or send it to Outlook.",
       ] },
       { heading: "Today's list", items: [
-        "The tasks you have picked for today, with how many are done. Tap a task's star to put it on the list or take it off.",
+        "The tasks for today, with how many are done. Tap a task's star to put it on the list or take it off.",
+        "A task joins the list by itself on its due date, and on any day you booked time for it. An overdue task stays until it is done or you move its date. These have no star, because the date puts them there.",
         "A task you don't finish stays on the list the next day and says “Carried over”. A finished one leaves the list overnight.",
-        "“Could go on today's list” offers up to five more: overdue tasks first, then ones due within a week, then by priority. Every task is on the Tasks screen.",
+        "“Could go on today's list” offers up to five more: ones due within a week first, then by priority. Every task is on the Tasks screen.",
         "On any other day, this part of the screen lists your open tasks instead.",
       ] },
       { heading: "Tasks and the timer", items: [
@@ -158,7 +159,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Select any entry to open it.",
       ] },
       { heading: "Upcoming: everything dated ahead", items: [
-        "Press “Upcoming” to list every appointment, milestone and open task with a due date from today on, soonest first, under a heading for each month. The number on the button is how many there are.",
+        "Press “Upcoming” to list every appointment, milestone, booked time and open task with a due date from today on, soonest first, under a heading for each month. The number on the button is how many there are.",
         "Each line shows the day, the time if it has one, and how far off it is. Select it to open the entry, or press “Week” to see that week.",
         "Anything that repeats is listed once, at its next date, so a weekly meeting does not crowd out the appointment six months away.",
         "If something you scheduled is missing, check its year. An appointment saved with a date that has passed does not appear here.",
@@ -382,6 +383,12 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "For repeated work, such as 25 calls, enter the number to reach instead. Then press “One more done” each time, or add several at once. “Undo last” takes back the latest addition.",
         "A task has steps or a number to reach, not both.",
       ] },
+      { heading: "Booking time for a task", items: [
+        "The due date is when a task must be finished. “Book time” sets the day and hours you will work on it, and puts it in the schedule. You can book more than once for a long task.",
+        "Booked time is planned time only. Finishing the task does not record it as time spent; use the timer, or “Add more time”.",
+        "If a booking overlaps something else you will see a note, but you can still book it. If the time goes by and the task is not done, it says “Booked time passed” and stays on today's list until you book again, remove the booking or finish it.",
+        "Finish a task early and its bookings on later days leave the schedule. Reopen it and they come back.",
+      ] },
       { heading: "Is it moving?", items: [
         "The strip shows the last 14 days, today at the right. A solid square is a day you finished a step, raised the count or completed the task. An outlined square is a day you recorded time but finished nothing.",
         "Several outlined squares in a row usually mean the next step is too big. Split it.",
@@ -439,6 +446,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
 /** Jobs that cross screens, each answered in a sentence or two. */
 export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I pick what to do today?", answer: "Tap the star on a task, on Today or on Tasks. It goes onto today's list and stays there until it is done or you take the star off.", topic: "today" },
+  { question: "How do I put a task on a certain day?", answer: "Give it a due date if it must be done that day: it joins today's list when the day comes. To set aside hours for it, open the task and press “Book time”.", topic: "entry" },
   { question: "How do I break a task into steps?", answer: "Open the saved task. At the top, type in “Add a step…” and press Add. Check each one off as you finish it.", topic: "entry" },
   { question: "How do I track repeated work, such as 25 calls?", answer: "Open the saved task, enter the number to reach and press Count. Then press “One more done” after each one.", topic: "entry" },
   { question: "What does “No movement” mean on a task?", answer: "You have begun the task, but have not finished a step, raised its count or completed it for 7 days or more.", topic: "tasks" },

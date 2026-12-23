@@ -6,7 +6,7 @@
 import { ArrowUp, Check, Star, Trash2 } from "lucide-react";
 import { KeyboardEvent, useState } from "react";
 import { fmtShortDate, localDateStr } from "../lib/dates";
-import { countsOf, Movement, movementOf, Progress, progressOf, progressText, stepsOf } from "../lib/progress";
+import { countsOf, listReason, Movement, movementOf, Progress, progressOf, progressText, stepsOf } from "../lib/progress";
 import { useLedger } from "../lib/store";
 import { Commitment, TaskStep } from "../lib/types";
 
@@ -40,6 +40,13 @@ function MovementStrip({ movement }: { movement: Movement }) {
   );
 }
 
+/** Why a task is on today's list without a star, and how to take it off. */
+const REASONS = {
+  due: "On today's list because its due date is here. Move the date to take it off.",
+  booked: "On today's list because you booked time for it today.",
+  missed: "On today's list because its booked time passed. Book another time, or remove the old booking, to take it off.",
+};
+
 /** Enter in one of these boxes adds the item; it must not save and close the whole panel. */
 const onEnter = (act: () => void) => (e: KeyboardEvent) => {
   if (e.key !== "Enter") return;
@@ -59,6 +66,7 @@ export default function TaskProgress({ task }: { task: Commitment }) {
   const steps = stepsOf(ledger.steps, task.id);
   const progress = progressOf(task, ledger.steps, ledger.counts);
   const movement = movementOf(task, ledger.steps, ledger.counts, ledger.blocks, localDateStr());
+  const reason = listReason(task, ledger.blocks, localDateStr());
   const next = steps.find((s) => !s.done_at);
   const counted = countsOf(ledger.counts, task.id);
 
@@ -93,7 +101,10 @@ export default function TaskProgress({ task }: { task: Commitment }) {
       {progress.by !== "none" && <ProgressBar progress={progress} />}
       <MovementStrip movement={movement} />
 
-      {!task.done && (
+      {!task.done && reason !== null && reason !== "starred" && (
+        <p className="small muted-inline note">{REASONS[reason]}</p>
+      )}
+      {!task.done && (reason === null || reason === "starred") && (
         <button type="button" className={task.starred_on ? "btn small star-btn on" : "btn small star-btn"} aria-pressed={Boolean(task.starred_on)} disabled={busy} onClick={() => void once(() => ledger.setStarred(task.id, !task.starred_on))}>
           <Star size={18} aria-hidden="true" /> {task.starred_on ? "On today's list" : "Put on today's list"}
         </button>

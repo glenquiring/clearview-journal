@@ -4,8 +4,8 @@
 
 import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
-import { addDays, fmtClock, fmtShortDate, localDateStr } from "../lib/dates";
-import { blocksOf, commitmentDate } from "../lib/ledger";
+import { isoToLocalDate, addDays, fmtClock, fmtShortDate, localDateStr } from "../lib/dates";
+import { commitmentDate, nextPlanned } from "../lib/ledger";
 import { downloadIcs, OutlookEvent, toIcsMany, toOutlookEvent } from "../lib/outlook";
 import { useLedger } from "../lib/store";
 import { Commitment } from "../lib/types";
@@ -36,10 +36,11 @@ export default function OutlookExport() {
       if (!kinds.has(c.kind as Kind)) continue;
       if (areaId && c.area_id !== areaId) continue;
       if (unsentOnly && c.sent_to_outlook_at) continue;
-      if (c.kind === "task" && (!c.due_date || c.done)) continue;
-      const event = toOutlookEvent(c, blocksOf(ledger.blocks, c.id).find((b) => b.kind === "planned"));
+      const planned = nextPlanned(ledger.blocks, c.id);
+      if (c.kind === "task" && (c.done || (!c.due_date && !planned))) continue;
+      const event = toOutlookEvent(c, planned);
       if (!event) continue;
-      const day = commitmentDate(c, ledger.blocks);
+      const day = planned ? isoToLocalDate(planned.starts_at) : commitmentDate(c, ledger.blocks);
       if (day < from || day > to) continue;
       rows.push({ c, event, day });
     }

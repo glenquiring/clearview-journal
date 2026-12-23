@@ -1,17 +1,18 @@
-// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (progress and steps at the top of a task)
+// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (book time for a task)
 // One sheet for creating and editing every kind of commitment.
 
-import { CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "lucide-react";
+import { CalendarClock, CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtLongDate, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr, sameDayAhead } from "../lib/dates";
 import { fmtMoney, sumCents } from "../lib/expenses";
 import { labelsForArea } from "../lib/labels";
-import { blockMinutes, blocksOf, sumMinutes } from "../lib/ledger";
+import { blockMinutes, blocksOf, nextPlanned, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
 import { CommitmentInput, useLedger } from "../lib/store";
 import { CommitmentKind, CONTACT_LABELS, CONTACT_ORDER, ContactType, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, Outcome, OUTCOME_LABELS, OUTCOME_ORDER, PriorityFlag } from "../lib/types";
 import { ExpenseTarget } from "./ExpenseSheet";
+import BookTime, { BookingDraft, BookingFields, readBooking } from "./BookTime";
 import TagPicker from "./TagPicker";
 import TaskProgress from "./TaskProgress";
 
@@ -53,7 +54,7 @@ interface Props {
 export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const ledger = useLedger();
   const existing = target.mode === "edit" ? ledger.commitments.find((c) => c.id === target.id) : undefined;
-  const planned = existing ? blocksOf(ledger.blocks, existing.id, "planned")[0] : undefined;
+  const planned = existing ? nextPlanned(ledger.blocks, existing.id) : undefined;
   const actual = existing ? blocksOf(ledger.blocks, existing.id, "actual") : [];
   const spent = existing ? ledger.expenses.filter((e) => e.commitment_id === existing.id) : [];
   const times = defaultTimes();
@@ -73,6 +74,8 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const [editing, setEditing] = useState<{ id: string; date: string; start: string; end: string } | null>(null);
   const [dueDate, setDueDate] = useState(existing?.due_date ?? pre.dueDate ?? "");
   const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? pre.flag ?? "");
+  // A new task can be booked as it is made; a saved one is booked in its own box.
+  const [booking, setBooking] = useState<BookingDraft | null>(null);
   const [delegatedTo, setDelegatedTo] = useState(existing?.delegated_to ?? "");
   const [person, setPerson] = useState(existing?.person ?? pre.person ?? "");
   const [location, setLocation] = useState(existing?.location ?? pre.location ?? "");
@@ -138,6 +141,11 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       if (single && (span.start.toISOString() !== single.starts_at || span.end.toISOString() !== single.ends_at)) moved = span;
     }
     const choice = REPEAT_CHOICES.find((c) => c.id === repeatChoice);
+    if (!existing && kind === "task" && booking && !choice) {
+      const read = readBooking(booking);
+      if ("problem" in read) return setFormError(read.problem);
+      input.planned = read.span;
+    }
     const startsOn = kind === "task" ? dueDate : date;
     if (!existing && choice) {
       if (!startsOn) return setFormError("A repeating task needs a first due date.");
@@ -234,6 +242,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
           )}
 
           {existing?.kind === "task" && <TaskProgress task={existing} />}
+          {existing?.kind === "task" && !existing.done && <BookTime task={existing} defaults={times} />}
 
           <label className="field">
             <span>Title</span>
@@ -306,6 +315,21 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
               <span>Delegated to</span>
               <input type="text" value={delegatedTo} onChange={(e) => setDelegatedTo(e.target.value)} />
             </label>
+          )}
+
+          {!existing && kind === "task" && !repeatChoice && (
+            <div className="book-new">
+              {booking ? (
+                <>
+                  <BookingFields value={booking} onChange={setBooking} />
+                  <button type="button" className="btn small" onClick={() => setBooking(null)}>Don't book time</button>
+                </>
+              ) : (
+                <button type="button" className="btn small" onClick={() => setBooking({ date: dueDate > startDay ? dueDate : startDay, ...times })}>
+                  <CalendarClock size={16} aria-hidden="true" /> Book time
+                </button>
+              )}
+            </div>
           )}
 
           {(kind === "appointment" || (kind === "log" && contactType !== "")) && (

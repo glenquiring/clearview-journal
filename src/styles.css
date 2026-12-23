@@ -682,3 +682,5 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 .chip.pick:not(.on) .dot { opacity: 1; }
 .chip.pick.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 700; }
 .chip.pick.on .dot { border: 2px solid var(--on-primary); width: 12px; height: 12px; }
+.book-new { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.book-new .field-row { width: 100%; }

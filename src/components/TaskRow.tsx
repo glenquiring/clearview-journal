@@ -1,9 +1,9 @@
 // Path: src/components/TaskRow.tsx   Change type: REPLACEMENT (star for today's list, progress, and a flag when a task stalls)
 import { Check, Play, Star } from "lucide-react";
-import { fmtShortDate } from "../lib/dates";
+import { fmtClock, fmtShortDate, isoToLocalDate } from "../lib/dates";
 import { useDisplay } from "../lib/display";
-import { daysOverdue, runningBlock } from "../lib/ledger";
-import { isCarriedOver, movementOf, progressOf, progressText } from "../lib/progress";
+import { daysOverdue, nextPlanned, runningBlock } from "../lib/ledger";
+import { isCarriedOver, listReason, movementOf, progressOf, progressText } from "../lib/progress";
 import { useLedger } from "../lib/store";
 import { Commitment, FLAG_LABELS, sourceLabel } from "../lib/types";
 import { ProgressBar } from "./TaskProgress";
@@ -12,7 +12,13 @@ export default function TaskRow({ task, today, onOpen }: { task: Commitment; tod
   const ledger = useLedger();
   const { meta } = useDisplay();
   const overdue = daysOverdue(task, today);
-  const due = task.due_date && overdue === 0 ? `due ${fmtShortDate(task.due_date)}` : "";
+  const reason = task.done ? null : listReason(task, ledger.blocks, today);
+  const dueToday = !task.done && task.due_date === today;
+  const booking = task.done || reason === "missed" ? undefined : nextPlanned(ledger.blocks, task.id);
+  const bookedDay = booking ? isoToLocalDate(booking.starts_at) : "";
+  const booked = booking && bookedDay >= today ? `booked ${bookedDay === today ? "" : `${fmtShortDate(bookedDay)}, `}${fmtClock(booking.starts_at)}` : "";
+  const carried = reason === "starred" && isCarriedOver(task, today);
+  const due = task.due_date && overdue === 0 && !dueToday ? `due ${fmtShortDate(task.due_date)}` : "";
   const isRunning = runningBlock(ledger.blocks)?.commitment_id === task.id;
   const progress = progressOf(task, ledger.steps, ledger.counts);
   const movement = movementOf(task, ledger.steps, ledger.counts, ledger.blocks, today);
@@ -32,14 +38,16 @@ export default function TaskRow({ task, today, onOpen }: { task: Commitment; tod
       <button className="row-main" onClick={() => onOpen(task.id)}>
         <span className="row-text">
           <span className={task.done ? "row-title regular struck" : "row-title regular"}>{task.title}</span>
-          {(overdue > 0 || movement.stalled || isCarriedOver(task, today)) && (
+          {(overdue > 0 || dueToday || reason === "missed" || movement.stalled || carried) && (
             <span className="row-pills">
               {overdue > 0 && <span className="pill warn">{overdue} day{overdue === 1 ? "" : "s"} overdue</span>}
+              {dueToday && <span className="pill accent">Due today</span>}
+              {reason === "missed" && <span className="pill warn">Booked time passed</span>}
               {movement.stalled && <span className="pill warn">{movement.note}</span>}
-              {isCarriedOver(task, today) && <span className="pill">Carried over</span>}
+              {carried && <span className="pill">Carried over</span>}
             </span>
           )}
-          <span className="row-meta">{meta(task, [flag, due, task.delegated_to ? `to ${task.delegated_to}` : "", task.source ? `added by ${sourceLabel(task.source)}` : ""])}</span>
+          <span className="row-meta">{meta(task, [flag, due, booked, task.delegated_to ? `to ${task.delegated_to}` : "", task.source ? `added by ${sourceLabel(task.source)}` : ""])}</span>
           {progress.by !== "none" && !task.done && (
             <span className="row-progress">
               <ProgressBar progress={progress} />
@@ -53,7 +61,8 @@ export default function TaskRow({ task, today, onOpen }: { task: Commitment; tod
           <Play size={20} aria-hidden="true" />
         </button>
       )}
-      {!task.done && (
+      {/* A due or booked task is on today's list by its date, so there is no star to take off. */}
+      {!task.done && (reason === null || reason === "starred") && (
         <button
           className={task.starred_on ? "icon-btn slim star on" : "icon-btn slim star"}
           aria-pressed={Boolean(task.starred_on)}

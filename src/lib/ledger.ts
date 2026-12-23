@@ -77,6 +77,38 @@ export function buildAgenda(
   return rows.sort((a, b) => a.anchor.starts_at.localeCompare(b.anchor.starts_at));
 }
 
+/**
+ * The blocks to show. A booking on a day after its task was finished drops out of the
+ * schedule and the planned hours; the record stays, so reopening the task brings it back.
+ */
+export function currentBlocks(commitments: Commitment[], blocks: TimeBlock[]): TimeBlock[] {
+  const finished = new Map(
+    commitments.filter((c) => c.kind === "task" && c.done && c.done_at).map((c) => [c.id, isoToLocalDate(c.done_at as string)]),
+  );
+  return blocks.filter((b) => {
+    const day = b.kind === "planned" ? finished.get(b.commitment_id) : undefined;
+    return day === undefined || isoToLocalDate(b.starts_at) <= day;
+  });
+}
+
+/** The planned block that matters now: the next one not yet over, else the latest. */
+export function nextPlanned(blocks: TimeBlock[], commitmentId: string, now: Date = new Date()): TimeBlock | undefined {
+  const planned = blocksOf(blocks, commitmentId, "planned");
+  return planned.find((b) => b.ends_at && new Date(b.ends_at) > now) ?? planned[planned.length - 1];
+}
+
+/** What is already planned at the same time as `span`, soonest first. */
+export function clashes(commitments: Commitment[], blocks: TimeBlock[], span: { start: Date; end: Date }, exceptId?: string): { commitment: Commitment; block: TimeBlock }[] {
+  const byId = new Map(commitments.filter((c) => !c.done).map((c) => [c.id, c]));
+  return blocks
+    .filter((b) => b.kind === "planned" && b.ends_at && b.commitment_id !== exceptId && new Date(b.starts_at) < span.end && new Date(b.ends_at) > span.start)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    .flatMap((block) => {
+      const commitment = byId.get(block.commitment_id);
+      return commitment ? [{ commitment, block }] : [];
+    });
+}
+
 /** Open tasks: priority flag first, then due date, then oldest first. */
 export function sortTasks(tasks: Commitment[]): Commitment[] {
   const tier = (c: Commitment) =>
@@ -288,21 +320,27 @@ export interface UpcomingItem {
   commitment: Commitment;
   /** The local date it falls on. */
   day: string;
-  /** When it starts, for an appointment; null for a task due or a milestone, which have no time of day. */
+  /** When it starts, for an appointment or booked time; null for a task due or a milestone, which have no time of day. */
   startsAt: string | null;
-  what: "appointment" | "task" | "milestone";
+  what: "appointment" | "task" | "booked" | "milestone";
   repeats: boolean;
 }
 
 /**
  * Everything pinned to a date from `today` on, soonest first: appointments, milestones,
- * and open tasks with a due date. Within a day, untimed items come first, then by time.
+ * open tasks with a due date, and time booked for a task. Within a day, untimed items come first, then by time.
  * Anything that repeats is listed once, at its next date.
  */
 export function upcomingItems(commitments: Commitment[], blocks: TimeBlock[], today: string): UpcomingItem[] {
   const items: UpcomingItem[] = upcomingAppointments(commitments, blocks, today).map((row) => ({
     commitment: row.commitment, day: row.day, startsAt: row.block.starts_at, what: "appointment", repeats: row.repeats,
   }));
+  const openTask = new Map(commitments.filter((c) => c.kind === "task" && !c.done).map((c) => [c.id, c]));
+  for (const b of blocks) {
+    const commitment = b.kind === "planned" ? openTask.get(b.commitment_id) : undefined;
+    const day = isoToLocalDate(b.starts_at);
+    if (commitment && day >= today) items.push({ commitment, day, startsAt: b.starts_at, what: "booked", repeats: false });
+  }
   const dated = commitments.filter((c) => (c.kind === "task" || c.kind === "milestone") && !c.done && c.due_date && c.due_date >= today);
   const seenRepeat = new Set<string>();
   for (const c of [...dated].sort((a, b) => ((a.due_date as string) < (b.due_date as string) ? -1 : 1))) {

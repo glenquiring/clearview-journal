@@ -3,6 +3,7 @@
 // Supabase directly and never keep their own copy of ledger data.
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { currentBlocks } from "./ledger";
 import { focusedArea, hiddenFor } from "./areas";
 import { addDays, combine, localDateStr } from "./dates";
 import { ImportedEvent } from "./icsImport";
@@ -137,6 +138,8 @@ interface LedgerContext extends Snapshot {
   deleteBlock: (blockId: string) => Promise<boolean>;
   /** Changes when a finished stretch of time started and ended. */
   updateBlock: (blockId: string, span: Span) => Promise<boolean>;
+  /** Books time to work on a task. It shows in the schedule. */
+  bookTime: (taskId: string, span: Span) => Promise<boolean>;
   addArea: (name: string, color: AreaColor) => Promise<boolean>;
   updateArea: (id: string, patch: Partial<Pick<Area, "name" | "color">>) => Promise<boolean>;
   deleteArea: (id: string) => Promise<boolean>;
@@ -599,6 +602,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const focusAreaId = focusedArea(data.areas, data.settings.hidden_area_ids);
     return {
       ...data,
+      blocks: currentBlocks(data.commitments, data.blocks),
       focusAreaId,
       defaultAreaId: focusAreaId ?? data.areas[0]?.id ?? null,
       visible: focusAreaId === null ? data.commitments : data.commitments.filter((c) => c.area_id === focusAreaId),
@@ -721,6 +725,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       addActual: (commitmentId, span) =>
         run(async () => {
           await insertBlock(commitmentId, "actual", span.start, span.end);
+        }),
+
+      bookTime: (taskId, span) =>
+        run(async () => {
+          await insertBlock(taskId, "planned", span.start, span.end);
         }),
 
       updateBlock: (blockId, span) =>

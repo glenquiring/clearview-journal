@@ -4,7 +4,7 @@
 // dated records; no percentage is ever typed in or stored.
 
 import { addDays, dayDiff, isoToLocalDate } from "./dates";
-import { daysOverdue, sortTasks } from "./ledger";
+import { sortTasks } from "./ledger";
 import { Commitment, TaskCount, TaskStep, TimeBlock } from "./types";
 
 /** Days without anything finished before a task in progress is flagged. */
@@ -89,13 +89,27 @@ export function movementOf(task: Commitment, steps: TaskStep[], counts: TaskCoun
 }
 
 /**
- * Today's list: starred tasks still open, however long ago they were starred,
- * plus starred tasks finished today. Open ones first.
+ * Why a task is on today's list, or null when it is not:
+ * its due date is here or past, time is booked for it today, a booked time went by
+ * with nothing booked since, or it was starred. Only a star can be taken off by hand;
+ * the others end when the task is done or its date or booking is moved.
  */
-export function todaysList(commitments: Commitment[], today: string): Commitment[] {
-  const starred = commitments.filter((c) => c.kind === "task" && c.starred_on && c.starred_on <= today);
-  const open = sortTasks(starred.filter((c) => !c.done));
-  const done = starred
+export type ListReason = "due" | "booked" | "missed" | "starred";
+
+export function listReason(task: Commitment, blocks: TimeBlock[], today: string): ListReason | null {
+  if (task.kind !== "task") return null;
+  if (task.due_date && task.due_date <= today) return "due";
+  const booked = blocks.filter((b) => b.commitment_id === task.id && b.kind === "planned").map((b) => isoToLocalDate(b.starts_at));
+  if (booked.includes(today)) return "booked";
+  if (booked.length > 0 && booked.every((day) => day < today)) return "missed";
+  return task.starred_on && task.starred_on <= today ? "starred" : null;
+}
+
+/** Today's list: every open task with a reason to be there, then the ones finished today. */
+export function todaysList(commitments: Commitment[], blocks: TimeBlock[], today: string): Commitment[] {
+  const listed = commitments.filter((c) => listReason(c, blocks, today) !== null);
+  const open = sortTasks(listed.filter((c) => !c.done));
+  const done = listed
     .filter((c) => c.done && c.done_at && isoToLocalDate(c.done_at) === today)
     .sort((a, b) => (a.done_at as string).localeCompare(b.done_at as string));
   return [...open, ...done];
@@ -105,11 +119,11 @@ export function isCarriedOver(task: Commitment, today: string): boolean {
   return !task.done && Boolean(task.starred_on) && (task.starred_on as string) < today;
 }
 
-/** Open tasks to offer for today's list: overdue, then due this week, then by priority. */
-export function suggestions(tasks: Commitment[], today: string): Commitment[] {
+/** Open tasks to offer for today's list: due within a week first, then by priority. */
+export function suggestions(tasks: Commitment[], blocks: TimeBlock[], today: string): Commitment[] {
   const soon = addDays(today, DUE_SOON);
-  const rank = (t: Commitment) => (daysOverdue(t, today) > 0 ? 0 : t.due_date && t.due_date <= soon ? 1 : 2);
-  const open = sortTasks(tasks.filter((t) => t.kind === "task" && !t.done && !t.starred_on));
+  const rank = (t: Commitment) => (t.due_date && t.due_date <= soon ? 0 : 1);
+  const open = sortTasks(tasks.filter((t) => t.kind === "task" && !t.done && listReason(t, blocks, today) === null));
   // Array sort is stable, so priority order holds inside each group.
-  return open.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2 ? (a.due_date as string).localeCompare(b.due_date as string) : 0));
+  return open.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? (a.due_date as string).localeCompare(b.due_date as string) : 0));
 }

@@ -39,9 +39,9 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
   const tasks = openTasks(withoutFutureRepeats(visible, today));
   // The list belongs to today. Other days keep the plain list of open tasks.
   const isToday = day === today;
-  const list = todaysList(visible, today);
+  const list = todaysList(visible, blocks, today);
   const listDone = list.filter((t) => t.done).length;
-  const offered = suggestions(tasks, today);
+  const offered = suggestions(tasks, blocks, today);
   const milestone = upcomingMilestones(visible, day)[0];
   const runningCommitment = running ? ledger.commitments.find((c) => c.id === running.commitment_id) : undefined;
   const offset = dayDiff(today, day);
@@ -135,7 +135,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         <section aria-labelledby="agenda-h">
           <h2 id="agenda-h">Schedule</h2>
           {agenda.length === 0 ? (
-            <p className="empty">Nothing scheduled. Use + to add an appointment or log time.</p>
+            <p className="empty">Nothing scheduled. Use + to add an appointment, or open a task and book time for it.</p>
           ) : (
             <ul className="list">
               {agenda.map((row) => {
@@ -156,7 +156,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
                       <span className="bar" style={{ background: areaColor(c) }} aria-hidden="true" />
                       <span className="row-text">
                         <span className="row-title">{c.title}</span>
-                        <span className="row-meta">{meta(c, extra)}</span>
+                        <span className="row-meta">{meta(c, c.kind === "task" ? ["Task", ...extra] : extra)}</span>
                       </span>
                     </button>
                     {row.status === "planned" ? (
