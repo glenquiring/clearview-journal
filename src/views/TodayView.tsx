@@ -5,12 +5,14 @@ import { ChevronLeft, ChevronRight, Mic, Play, Plus, Settings as SettingsIcon, S
 import { FormEvent, useState } from "react";
 import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
+import QuickTips from "../components/QuickTips";
 import TaskRow from "../components/TaskRow";
 import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones, withoutFutureRepeats } from "../lib/ledger";
 import { useNow } from "../lib/now";
 import { suggestions, todaysList } from "../lib/progress";
+import { HelpKey } from "../lib/help";
 import { useLedger } from "../lib/store";
 
 interface Props {
@@ -20,12 +22,13 @@ interface Props {
   onSettings: () => void;
   onSpeak: () => void;
   onAllTasks: () => void;
+  onLearn: (ask: { topic: HelpKey; word?: string }) => void;
 }
 
 /** How many open tasks are offered under today's list. The rest are on the Tasks screen. */
 const OFFERED = 5;
 
-export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks }: Props) {
+export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks, onLearn }: Props) {
   const ledger = useLedger();
   const { blocks, visible } = ledger;
   const { meta, areaColor } = useDisplay();
@@ -45,7 +48,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
   const milestone = upcomingMilestones(visible, day)[0];
   const runningCommitment = running ? ledger.commitments.find((c) => c.id === running.commitment_id) : undefined;
   const offset = dayDiff(today, day);
-  const heading = offset === 0 ? "On Deck" : offset === 1 ? "Tomorrow" : offset === -1 ? "Yesterday" : fmtShortDate(day);
+  const heading = offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : offset === -1 ? "Yesterday" : fmtShortDate(day);
 
   const addQuick = async (e: FormEvent) => {
     e.preventDefault();
@@ -63,6 +66,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         <div>
           <div className="eyebrow">{fmtLongDate(day)}</div>
           <h1>{heading}</h1>
+          {isToday && <p className="ask">What will I get done today?</p>}
         </div>
         <div className="day-nav">
           <button className="icon-btn" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
@@ -130,6 +134,8 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
           </button>
         </section>
       )}
+
+      {isToday && <QuickTips onLearn={onLearn} />}
 
       <div className="columns">
         <section aria-labelledby="agenda-h">

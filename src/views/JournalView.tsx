@@ -11,7 +11,7 @@ import { labelsForArea } from "../lib/labels";
 import { byCategory, journalDay, JournalRow, nowTime, spanEnding, weekSheet } from "../lib/journal";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
-import { Commitment, CONTACT_LABELS, CONTACT_ORDER, ContactType, Outcome, OUTCOME_LABELS, OUTCOME_ORDER } from "../lib/types";
+import { Commitment, CONTACT_LABELS, CONTACT_ORDER, ContactType, labelText, Outcome, OUTCOME_LABELS, OUTCOME_ORDER } from "../lib/types";
 
 type Tab = "day" | "week" | "contacts" | "plan";
 const TABS: { tab: Tab; label: string }[] = [
@@ -44,7 +44,8 @@ export default function JournalView({ day, setDay, onOpen }: { day: string; setD
       <header className="day-head">
         <div>
           <div className="eyebrow">{tab === "week" ? `Week of ${fmtShortDate(weekStart(day))}` : day === today ? "Today" : fmtWeekday(day)}</div>
-          <h1>Journal</h1>
+          <h1>Time and contacts</h1>
+          <p className="ask">Where did my time go, and who did I talk with?</p>
         </div>
         {(tab === "day" || tab === "week") && (
           <div className="head-actions">
@@ -61,7 +62,7 @@ export default function JournalView({ day, setDay, onOpen }: { day: string; setD
         )}
       </header>
 
-      <div className="segmented block" role="group" aria-label="Journal view">
+      <div className="segmented block" role="group" aria-label="Time and contacts view">
         {TABS.map((t) => (
           <button key={t.tab} className={tab === t.tab ? "seg on" : "seg"} aria-pressed={tab === t.tab} onClick={() => setTab(t.tab)}>
             {t.label}
@@ -171,7 +172,7 @@ function DayTab({ day, categoryNames, onOpen }: { day: string; categoryNames: (c
           <table className="report-table">
             <thead>
               <tr>
-                <th scope="col">Category</th>
+                <th scope="col">Purpose</th>
                 <th scope="col" className="num">Time</th>
                 <th scope="col" className="num">Share</th>
               </tr>
@@ -180,7 +181,7 @@ function DayTab({ day, categoryNames, onOpen }: { day: string; categoryNames: (c
               {shares.map((s) => (
                 <tr key={s.label}>
                   <td>
-                    {s.label}
+                    {labelText(s.label)}
                     <span className="bars" aria-hidden="true">
                       <span className="bar-actual" style={{ width: `${Math.round((s.minutes / journal.loggedMinutes) * 100)}%` }} />
                     </span>
@@ -191,7 +192,7 @@ function DayTab({ day, categoryNames, onOpen }: { day: string; categoryNames: (c
               ))}
             </tbody>
           </table>
-          <p className="muted small note">An entry with several categories is split evenly between them.</p>
+          <p className="muted small note">An entry with several purposes is split evenly between them.</p>
         </section>
       )}
     </>
@@ -380,7 +381,7 @@ function WeekTab({ day, categoryNames, setDay }: { day: string; categoryNames: (
         <table className="report-table timesheet">
           <thead>
             <tr>
-              <th scope="col">Category</th>
+              <th scope="col">Purpose</th>
               {sheet.days.map((d) => (
                 <th key={d} scope="col" className="num">
                   <button className="th-btn" onClick={() => setDay(d)} aria-label={`Open ${fmtLongDate(d)}`}>
@@ -396,7 +397,7 @@ function WeekTab({ day, categoryNames, setDay }: { day: string; categoryNames: (
           <tbody>
             {sheet.rows.map((r) => (
               <tr key={r.label}>
-                <th scope="row">{r.label}</th>
+                <th scope="row">{labelText(r.label)}</th>
                 {r.minutes.map((m, i) => (
                   <td key={sheet.days[i]} className="num">
                     {cell(m)}
@@ -421,7 +422,7 @@ function WeekTab({ day, categoryNames, setDay }: { day: string; categoryNames: (
           </tfoot>
         </table>
       </div>
-      <p className="muted small note">Logged time only. An entry with several categories is split evenly between them. Select a day to open it.</p>
+      <p className="muted small note">Logged time only. An entry with several purposes is split evenly between them. Select a day to open it.</p>
     </section>
   );
 }
@@ -536,7 +537,7 @@ function PlanTab({ day }: { day: string }) {
       if (await ledger.addCommitment({ kind: "appointment", title: r.title.trim(), area_id: areaId || null, tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null), planned: { start: combine(date, r.start), end: combine(date, r.end) } })) added += 1;
     }
     if (added === filled.length) {
-      setSaved(`Blocked ${added} ${added === 1 ? "stretch" : "stretches"} on ${fmtLongDate(date)}. You will see them in On Deck and Week.`);
+      setSaved(`Blocked ${added} ${added === 1 ? "stretch" : "stretches"} on ${fmtLongDate(date)}. You will see them in Today and Week.`);
       setRows([{ key: Date.now(), title: "", start: "09:00", end: "10:00" }]);
     }
     setBusy(false);

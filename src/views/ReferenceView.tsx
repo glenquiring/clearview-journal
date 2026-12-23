@@ -84,7 +84,8 @@ export default function ReferenceView({ onBack }: { onBack: () => void }) {
       <header className="day-head">
         <div>
           <div className="eyebrow">Kept beside the journal</div>
-          <h1>Reference</h1>
+          <h1>Documents</h1>
+          <p className="ask">What do I need close by?</p>
         </div>
         <button className="btn small" onClick={onBack}>
           <ChevronLeft size={18} aria-hidden="true" /> Back

@@ -5,10 +5,11 @@
 import { ChevronLeft, ChevronRight, Lightbulb, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Command } from "../lib/commands";
+import { GLOSSARY } from "../lib/glossary";
 import { HELP, HelpKey, HOW_TO } from "../lib/help";
 import CommandList from "./CommandList";
 
-const TOPIC_ORDER: HelpKey[] = ["today", "journal", "week", "tasks", "expenses", "reports", "search", "capture", "year", "import", "reference", "settings", "entry", "expense", "commands"];
+const TOPIC_ORDER: HelpKey[] = ["glossary", "today", "journal", "week", "tasks", "expenses", "reports", "search", "capture", "year", "import", "reference", "settings", "entry", "expense", "commands"];
 
 interface Props {
   /** The topic for the screen in view. */
@@ -79,7 +80,25 @@ export default function HelpPanel({ context, asked, match, onRun, onClose }: Pro
                   {note}
                 </p>
               )}
-              {topic.sections.map((section) => (
+              {topicKey === "glossary" &&
+                GLOSSARY.map((group) => (
+                  <section key={group.heading} className="help-section">
+                    <h4>{group.heading}</h4>
+                    <dl className="glossary">
+                      {group.terms.map((t) => (
+                        <div key={t.word}>
+                          <dt>
+                            {t.word} {t.was && <span className="muted-inline small">was “{t.was}”</span>}
+                          </dt>
+                          <dd>
+                            {t.means} <em>{t.asks}</em>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                ))}
+              {topicKey !== "glossary" && topic.sections.map((section) => (
                 <section key={section.heading} className="help-section">
                   <h4>{section.heading}</h4>
                   <ul>

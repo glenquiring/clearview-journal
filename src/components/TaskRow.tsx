@@ -44,7 +44,7 @@ export default function TaskRow({ task, today, onOpen }: { task: Commitment; tod
               {dueToday && <span className="pill accent">Due today</span>}
               {reason === "missed" && <span className="pill warn">Booked time passed</span>}
               {movement.stalled && <span className="pill warn">{movement.note}</span>}
-              {carried && <span className="pill">Carried over</span>}
+              {carried && <span className="pill">Unfinished from before</span>}
             </span>
           )}
           <span className="row-meta">{meta(task, [flag, due, booked, task.delegated_to ? `to ${task.delegated_to}` : "", task.source ? `added by ${sourceLabel(task.source)}` : ""])}</span>

@@ -316,3 +316,30 @@ Setting it up:
 - A task joins today's list on its due date, on a day it is booked for, or when a booking went by unfinished. The rule is `listReason` in `src/lib/progress.ts`.
 - "Book time" (`src/components/BookTime.tsx`, NEW) adds a `planned` time block to a task. No migration.
 - Finishing a task hides its bookings on later days (`currentBlocks` in `src/lib/ledger.ts`); the records stay. Finishing a task does not record booked time as time spent.
+
+## Glossary, plainer names and Quick Tips (added December 23, 2026)
+
+No migration, and no change to the Edge Functions. Only the words on the screens changed; the database and the
+connected-app tools keep the old names (category, subcategory, tag, Directive, Invest).
+
+| Path | Change | Purpose |
+|---|---|---|
+| `src/lib/glossary.ts`, `glossary.test.ts` | NEW | Every word, its meaning, the question it helps you ask, and its old name; tests |
+| `src/lib/tips.ts` | NEW | The 25 program tips and the two-hour turn |
+| `src/components/QuickTips.tsx`, `WordHelp.tsx` | NEW | Quick Tips on Today; the question mark beside a word |
+| `src/lib/help.ts`, `commands.ts`, `types.ts`, `display.ts`, `src/App.tsx`, `src/styles.css`, screens and pickers | REPLACEMENT | New names, question lines, Glossary topic |
+
+| Was | Now |
+|---|---|
+| On Deck | Today |
+| Journal (the screen) | Time and contacts ("Time" in the phone's bottom bar) |
+| Directive | Asked for by my supervisor |
+| Invest | Long-term work |
+| Category / Subcategory / Tag | Purpose / Part of my job / Activity |
+| Time only | Worked on, nothing finished |
+| Carried over | Unfinished from before |
+| Touched / Allocated | Counted in full / Split evenly |
+| Reference | Documents |
+
+**To add a word or a tip:** edit `glossary.ts` or `tips.ts` only. Keep the number of tips sharing no factor with 12, or
+someone who opens the journal at the same hour each day will never see some of them; a test checks this.

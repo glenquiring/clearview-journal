@@ -6,13 +6,13 @@ import { BookOpen, ChevronRight, FileInput, Flag, Mic, Search, Settings as Setti
 export type MoreTarget = "year" | "reports" | "search" | "capture" | "import" | "health" | "reference" | "settings";
 
 const ITEMS: { target: MoreTarget; label: string; hint: string; Icon: typeof Flag }[] = [
-  { target: "search", label: "Search", hint: "Find any entry by word, kind, area or tag", Icon: Search },
+  { target: "search", label: "Search", hint: "Find any entry by word, kind, area or activity", Icon: Search },
   { target: "year", label: "Year plan", hint: "Milestones and hard deadlines, month by month", Icon: Flag },
   { target: "capture", label: "Speak it in", hint: "Say or type it; Claude sorts it into entries", Icon: Mic },
   { target: "import", label: "Outlook", hint: "Send entries to Outlook, or bring a calendar in", Icon: FileInput },
   { target: "health", label: "Health", hint: "Daily check-in, pain levels, weight, and trends for your doctor", Icon: HeartPulse },
-  { target: "reference", label: "Reference", hint: "Documents kept at hand, such as the case document", Icon: BookOpen },
-  { target: "settings", label: "Settings", hint: "Themes, areas, tags, expenses, backup", Icon: SettingsIcon },
+  { target: "reference", label: "Documents", hint: "Files kept at hand, such as the case document", Icon: BookOpen },
+  { target: "settings", label: "Settings", hint: "Themes, areas, purposes, expenses, backup", Icon: SettingsIcon },
 ];
 
 export default function MoreView({ onGo }: { onGo: (target: MoreTarget) => void }) {

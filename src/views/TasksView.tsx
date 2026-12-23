@@ -9,13 +9,12 @@ import TaskRow from "../components/TaskRow";
 import { localDateStr } from "../lib/dates";
 import { daysOverdue, tasksByTier, withoutFutureRepeats } from "../lib/ledger";
 import { useLedger } from "../lib/store";
-import { Commitment, FLAG_LABELS, KIND_WORDS, LABEL_KINDS, sourceLabel } from "../lib/types";
+import { ANY_LABEL, Commitment, FLAG_ASKS, FLAG_LABELS, KIND_WORDS, LABEL_KINDS, sourceLabel } from "../lib/types";
 
 const TIER_TITLES: Record<string, string> = {
   ...FLAG_LABELS,
-  executive_directive: "Executive directive",
-  strategic_investment: "Strategic investment",
 };
+const TIER_ASKS: Record<string, string> = { ...FLAG_ASKS };
 const RECENT = 20;
 
 export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) => void }) {
@@ -57,7 +56,7 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
         <div className="field-row">
           {tags.length > 0 && (
             <label className="field grow">
-              <span>Category, subcategory or tag</span>
+              <span>{ANY_LABEL}</span>
               <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
                 <option value="">All</option>
                 {LABEL_KINDS.map((kind) => {
@@ -92,12 +91,13 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
         </div>
       )}
 
-      {open.length === 0 && <p className="empty">No open tasks{tagId ? " with this tag" : ""}.</p>}
+      {open.length === 0 && <p className="empty">No open tasks{tagId ? " with this choice" : ""}.</p>}
       {tasksByTier(open).map((group) => (
         <section key={group.flag} aria-label={TIER_TITLES[group.flag]}>
           <h2>
             {TIER_TITLES[group.flag]} <span className="count">{group.tasks.length}</span>
           </h2>
+          {TIER_ASKS[group.flag] && <p className="ask">{TIER_ASKS[group.flag]}</p>}
           <ul className="list">
             {group.tasks.map((t) => (
               <TaskRow key={t.id} task={t} today={today} onOpen={openEdit} />

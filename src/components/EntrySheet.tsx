@@ -10,7 +10,7 @@ import { blockMinutes, blocksOf, nextPlanned, sumMinutes } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
 import { CommitmentInput, useLedger } from "../lib/store";
-import { CommitmentKind, CONTACT_LABELS, CONTACT_ORDER, ContactType, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, Outcome, OUTCOME_LABELS, OUTCOME_ORDER, PriorityFlag } from "../lib/types";
+import { CommitmentKind, CONTACT_LABELS, CONTACT_ORDER, ContactType, FLAG_ASKS, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, Outcome, OUTCOME_LABELS, OUTCOME_ORDER, PriorityFlag } from "../lib/types";
 import { ExpenseTarget } from "./ExpenseSheet";
 import BookTime, { BookingDraft, BookingFields, readBooking } from "./BookTime";
 import TagPicker from "./TagPicker";
@@ -303,6 +303,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                     </option>
                   ))}
                 </select>
+                <small className="ask">{flag ? FLAG_ASKS[flag] : "What makes this matter?"}</small>
               </label>
               <label className="field grow">
                 <span>Due date</span>

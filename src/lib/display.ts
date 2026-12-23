@@ -28,9 +28,9 @@ export function useDisplay() {
         const area = c.area_id ? areaById.get(c.area_id) : undefined;
         return area ? areaVar(area.color) : "var(--line)";
       },
-      /** "Work · Person · Place · extra · #tag" */
+      /** "Work · Person · Place · extra · purpose, part of my job, activity" */
       meta: (c: Commitment, extra: string[] = []) =>
-        [areaName(c), c.person, c.location, ...extra, ...tagsOf(c).map((t) => (t.kind === "tag" ? `#${t.name}` : t.name))].filter(Boolean).join(" · "),
+        [areaName(c), c.person, c.location, ...extra, ...tagsOf(c).map((t) => t.name)].filter(Boolean).join(" · "),
     };
   }, [areas, tags, links]);
 }

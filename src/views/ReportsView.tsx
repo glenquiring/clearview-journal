@@ -8,8 +8,9 @@ import { fmtMoney, sumCents, totalsBy } from "../lib/expenses";
 import { useNow } from "../lib/now";
 import { DateRange, expensesInRange, Preset, PRESET_LABELS, presetRange, share, taskReport, CategoryRow, TimeRow, timeReport } from "../lib/reports";
 import Timesheet from "../components/Timesheet";
+import WordHelp from "../components/WordHelp";
 import { useLedger } from "../lib/store";
-import { Commitment, ExpenseLine, KIND_WORDS, LABEL_KINDS, STATUS_LABELS } from "../lib/types";
+import { ANY_LABEL, Commitment, ExpenseLine, KIND_WORDS, LABEL_KINDS, labelText, STATUS_LABELS } from "../lib/types";
 
 const PRESETS: Preset[] = ["today", "this_week", "last_week", "this_month", "last_month", "this_year", "fiscal_year", "custom"];
 
@@ -118,7 +119,7 @@ export default function ReportsView() {
             </select>
           </label>
           <label className="field half">
-            <span>Category, subcategory or tag</span>
+            <span>{ANY_LABEL}</span>
             <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
               <option value="">All</option>
               {LABEL_KINDS.map((kind) => {
@@ -187,8 +188,8 @@ export default function ReportsView() {
             </div>
             <TimeTable title="By area" rows={time.byArea} />
             <CategoryTable rows={time.byCategory} />
-            <CategoryTable rows={subcategoryRows} title="By subcategory" column="Subcategory" />
-            <TimeTable title="By tag" rows={time.byTag} note="An entry with several tags is counted under each." />
+            <CategoryTable rows={subcategoryRows} title="By part of my job" column="Part of my job" />
+            <TimeTable title="By activity" rows={time.byTag} note="An entry with several activities is counted under each." />
             <TimeTable title="By person" rows={time.byPerson} />
             {detailed && time.entries.length > 0 && (
               <>
@@ -291,7 +292,7 @@ export default function ReportsView() {
                 )}
               </>
             )}
-            {tagId && <p className="muted small">Expense lines have no tags, so the tag filter does not apply to them.</p>}
+            {tagId && <p className="muted small">Expense lines have no purpose or activity, so that choice does not apply to them.</p>}
           </section>
 
           <p className="muted small">
@@ -303,7 +304,7 @@ export default function ReportsView() {
   );
 }
 
-function CategoryTable({ rows, title = "By category", column = "Category" }: { rows: CategoryRow[]; title?: string; column?: string }) {
+function CategoryTable({ rows, title = "By purpose", column = "Purpose" }: { rows: CategoryRow[]; title?: string; column?: string }) {
   const total = rows.reduce((sum, r) => sum + r.allocatedMinutes, 0);
   // A table that is all "none" says nothing: leave it out until a label is in use.
   if (total === 0 || rows.every((r) => r.label.startsWith("No "))) return null;
@@ -314,8 +315,8 @@ function CategoryTable({ rows, title = "By category", column = "Category" }: { r
         <thead>
           <tr>
             <th scope="col">{column}</th>
-            <th scope="col" className="num">Touched</th>
-            <th scope="col" className="num">Allocated</th>
+            <th scope="col" className="num">Counted in full</th>
+            <th scope="col" className="num">Split evenly</th>
             <th scope="col" className="num">Share</th>
           </tr>
         </thead>
@@ -323,7 +324,7 @@ function CategoryTable({ rows, title = "By category", column = "Category" }: { r
           {rows.map((r) => (
             <tr key={r.label}>
               <td>
-                {r.label}
+                {labelText(r.label)}
                 <span className="bars" aria-hidden="true">
                   <span className="bar-actual" style={{ width: `${Math.round((r.allocatedMinutes / total) * 100)}%` }} />
                 </span>
@@ -336,8 +337,7 @@ function CategoryTable({ rows, title = "By category", column = "Category" }: { r
         </tbody>
       </table>
       <p className="muted small note">
-        Actual time only. Touched counts an entry's full length under each of its categories. Allocated splits the entry evenly across them, so that column adds
-        up to the total.
+        Actual time only. An entry can count toward more than one {column.toLowerCase()}. <WordHelp words={["Counted in full", "Split evenly"]} />
       </p>
     </>
   );
@@ -361,7 +361,7 @@ function TimeTable({ title, rows, note }: { title: string; rows: TimeRow[]; note
           {rows.map((r) => (
             <tr key={r.label}>
               <td>
-                {r.label}
+                {labelText(r.label)}
                 <span className="bars" aria-hidden="true">
                   <span className="bar-plan" style={{ width: `${share(r.plannedMinutes, top)}%` }} />
                   <span className="bar-actual" style={{ width: `${share(r.actualMinutes, top)}%` }} />
@@ -388,7 +388,7 @@ function MoneyTable({ title, rows }: { title: string; rows: { label: string; cen
           {rows.map((r) => (
             <tr key={r.label}>
               <td>
-                {r.label}
+                {labelText(r.label)}
                 <span className="bars" aria-hidden="true">
                   <span className="bar-actual" style={{ width: `${share(r.cents, top)}%` }} />
                 </span>

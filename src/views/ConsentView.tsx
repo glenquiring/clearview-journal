@@ -84,7 +84,7 @@ export default function ConsentView({ email }: { email: string }) {
 
         <h2>It will be able to</h2>
         <ul>
-          <li>Read your tasks: title, area, priority, due date, categories, subcategories, tags and notes</li>
+          <li>Read your tasks: title, area, priority, due date, purposes, parts of your job, activities and notes</li>
         </ul>
         <h2>Only if you switch it on later, in Settings</h2>
         <ul>

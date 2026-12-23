@@ -8,6 +8,7 @@ import { KeyboardEvent, useState } from "react";
 import { fmtShortDate, localDateStr } from "../lib/dates";
 import { countsOf, listReason, Movement, movementOf, Progress, progressOf, progressText, stepsOf } from "../lib/progress";
 import { useLedger } from "../lib/store";
+import WordHelp from "./WordHelp";
 import { Commitment, TaskStep } from "../lib/types";
 
 /** The bar alone. The words beside it carry the meaning, so it is hidden from screen readers. */
@@ -23,19 +24,20 @@ export function ProgressBar({ progress }: { progress: Progress }) {
 function MovementStrip({ movement }: { movement: Movement }) {
   const forward = movement.days.filter((d) => d.mark === "forward").length;
   const time = movement.days.filter((d) => d.mark === "time").length;
-  const words = { forward: "moved forward", time: "time only", none: "nothing" };
+  const words = { forward: "moved forward", time: "worked on, nothing finished", none: "nothing" };
   return (
     <div className="move">
       <span className="small muted-inline">Last 14 days</span>
-      <div className="move-strip" role="img" aria-label={`Last 14 days: moved forward on ${forward}, time only on ${time}.`}>
+      <div className="move-strip" role="img" aria-label={`Last 14 days: moved forward on ${forward}, worked on with nothing finished on ${time}.`}>
         {movement.days.map((d) => (
           <span key={d.day} className={`move-day ${d.mark}`} title={`${fmtShortDate(d.day)}: ${words[d.mark]}`} />
         ))}
       </div>
       <div className="key-items small" aria-hidden="true">
         <span className="key-item"><span className="move-day forward" /> Moved forward</span>
-        <span className="key-item"><span className="move-day time" /> Time only</span>
+        <span className="key-item"><span className="move-day time" /> Worked on, nothing finished</span>
       </div>
+      <WordHelp words={["Moved forward", "Worked on, nothing finished"]} />
     </div>
   );
 }
@@ -101,6 +103,7 @@ export default function TaskProgress({ task }: { task: Commitment }) {
       {progress.by !== "none" && <ProgressBar progress={progress} />}
       <MovementStrip movement={movement} />
 
+      {!task.done && movement.stalled && <p className="ask">What is holding it up?</p>}
       {!task.done && reason !== null && reason !== "starred" && (
         <p className="small muted-inline note">{REASONS[reason]}</p>
       )}

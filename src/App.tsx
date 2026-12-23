@@ -6,6 +6,7 @@ import CommandBar from "./components/CommandBar";
 import HelpPanel from "./components/HelpPanel";
 import { backupFileName, downloadJson, exportBackup } from "./lib/backup";
 import { Command, matchCommands } from "./lib/commands";
+import { term } from "./lib/glossary";
 import { HelpKey } from "./lib/help";
 import { runningBlock } from "./lib/ledger";
 import { fmtShortDate } from "./lib/dates";
@@ -36,12 +37,14 @@ type View = "today" | "journal" | "health" | "reference" | "week" | "tasks" | "e
 interface NavItem {
   view: View;
   label: string;
+  /** For the phone's bottom bar, where a long name would not fit. */
+  short?: string;
   Icon: typeof Menu;
 }
 // Wide screens: every screen is listed in the left sidebar, in two groups.
 const SIDE_MAIN: NavItem[] = [
-  { view: "today", label: "On Deck", Icon: CalendarDays },
-  { view: "journal", label: "Journal", Icon: NotebookPen },
+  { view: "today", label: "Today", Icon: CalendarDays },
+  { view: "journal", label: "Time and contacts", short: "Time", Icon: NotebookPen },
   { view: "week", label: "Week", Icon: CalendarRange },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
   { view: "expenses", label: "Expenses", Icon: Wallet },
@@ -53,11 +56,11 @@ const SIDE_REST: NavItem[] = [
   { view: "year", label: "Year plan", Icon: Flag },
   { view: "import", label: "Outlook", Icon: FileInput },
   { view: "health", label: "Health", Icon: HeartPulse },
-  { view: "reference", label: "Reference", Icon: BookOpen },
+  { view: "reference", label: "Documents", Icon: BookOpen },
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 // Phones: the bottom bar holds six screens and More. Search, Speak it in and the rest are under More;
-// Speak it in is also the microphone in On Deck.
+// Speak it in is also the microphone on Today.
 const NAV: NavItem[] = [...SIDE_MAIN.slice(0, 6), { view: "more", label: "More", Icon: Menu }];
 const isWide = () => window.matchMedia("(min-width: 900px)").matches;
 
@@ -102,7 +105,7 @@ function inNav(view: View): View {
 function Shell({ email }: { email: string }) {
   const ledger = useLedger();
   const [view, setView] = useState<View>("today");
-  // The day in focus, shared by On Deck and Week.
+  // The day in focus, shared by Today and Week.
   const [day, setDay] = useState(() => localDateStr());
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [expenseSheet, setExpenseSheet] = useState<ExpenseTarget | null>(null);
@@ -184,6 +187,13 @@ function Shell({ email }: { email: string }) {
     }
   };
 
+  // "Learn more" on a program tip: the word's definition, or a help topic.
+  const learn = ({ topic, word }: { topic: HelpKey; word?: string }) => {
+    const found = word ? term(word) : undefined;
+    setAsked({ topic, note: found ? `${found.word}: ${found.means} ${found.asks}` : undefined });
+    setHelpOpen(true);
+  };
+
   const go = (target: View) => {
     if (target === "today" && view === "today") setDay(localDateStr());
     setView(target);
@@ -230,7 +240,7 @@ function Shell({ email }: { email: string }) {
       </nav>
       <div className="screen">
         {view === "today" && (
-          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} onAllTasks={() => setView("tasks")} />
+          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} onAllTasks={() => setView("tasks")} onLearn={learn} />
         )}
         {view === "week" && (
           <WeekView
@@ -270,7 +280,7 @@ function Shell({ email }: { email: string }) {
       {commandOpen && <CommandBar match={match} onRun={(c) => void runCommand(c)} onClose={closeCommand} />}
 
       <nav className="bottom-nav" aria-label="Main (phone)">
-        {NAV.map(({ view: target, label, Icon }) => (
+        {NAV.map(({ view: target, label, short, Icon }) => (
           <button
             key={target}
             className={inNav(view) === target ? "nav-btn on" : "nav-btn"}
@@ -278,7 +288,7 @@ function Shell({ email }: { email: string }) {
             onClick={() => go(target)}
           >
             <Icon size={20} aria-hidden="true" />
-            {label}
+            {short ?? label}
           </button>
         ))}
       </nav>

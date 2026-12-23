@@ -6,6 +6,7 @@
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { tagUsage } from "../lib/ledger";
+import { term } from "../lib/glossary";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
 import { KIND_WORDS, TagKind } from "../lib/types";
@@ -22,7 +23,7 @@ interface Props {
 }
 
 export default function TagPicker({ value, onChange, kind = "tag", areaId = null }: Props) {
-  const words = { title: KIND_WORDS[kind].title, one: KIND_WORDS[kind].one, none: `No ${KIND_WORDS[kind].title.toLowerCase()}`, find: `Find or create a ${KIND_WORDS[kind].one}…` };
+  const words = { title: KIND_WORDS[kind].field, asks: term(KIND_WORDS[kind].field)?.asks, none: "None chosen", find: `Find or create ${KIND_WORDS[kind].a}…` };
   const ledger = useLedger();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -76,6 +77,7 @@ export default function TagPicker({ value, onChange, kind = "tag", areaId = null
   return (
     <div className="field grow dd" ref={root} onKeyDown={onKeyDown}>
       <span id={`${kind}-label`}>{words.title}</span>
+      {words.asks && <small className="ask">{words.asks}</small>}
       <button type="button" className="dd-btn" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${kind}-label ${kind}-summary`} onClick={() => setOpen((o) => !o)}>
         <span id={`${kind}-summary`} className={selected.length === 0 ? "dd-summary none" : "dd-summary"}>
           {selected.length === 0 ? words.none : selected.map((t) => t.name).join(", ")}

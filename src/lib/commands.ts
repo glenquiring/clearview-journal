@@ -38,8 +38,8 @@ export interface CommandContext {
 }
 
 const PLACES: { view: GoView; label: string; words: string[] }[] = [
-  { view: "today", label: "On Deck", words: ["on deck", "deck", "today", "home", "day"] },
-  { view: "journal", label: "Journal", words: ["journal", "log", "time journal", "timesheet", "log a call", "log call", "log a visit", "log visit", "call log", "contact log", "calls", "visits", "plan ahead", "block time"] },
+  { view: "today", label: "Today", words: ["on deck", "deck", "today", "home", "day"] },
+  { view: "journal", label: "Time and contacts", words: ["time and contacts", "time", "contacts", "journal", "log", "time journal", "timesheet", "log a call", "log call", "log a visit", "log visit", "call log", "contact log", "calls", "visits", "plan ahead", "block time"] },
   { view: "week", label: "Week", words: ["week", "calendar", "upcoming", "future appointments", "appointments"] },
   { view: "tasks", label: "Tasks", words: ["tasks", "task list", "to do", "todo"] },
   { view: "expenses", label: "Expenses", words: ["expenses", "expense journal", "reimbursement", "mileage log"] },
@@ -49,8 +49,8 @@ const PLACES: { view: GoView; label: string; words: string[] }[] = [
   { view: "year", label: "Year plan", words: ["year plan", "year", "plan", "milestones", "fiscal year"] },
   { view: "import", label: "Outlook", words: ["outlook", "outlook import", "outlook export", "import", "export to outlook", "send to outlook", "ics", "outlook calendar"] },
   { view: "health", label: "Health", words: ["health", "health log", "pain", "pain log", "check-in", "check in", "weight", "waist", "heart", "heart rate", "heart recovery", "gym"] },
-  { view: "reference", label: "Reference", words: ["reference", "documents", "case document", "case statement", "case"] },
-  { view: "settings", label: "Settings", words: ["settings", "preferences", "areas", "tags", "mileage rate", "sign out"] },
+  { view: "reference", label: "Documents", words: ["reference", "documents", "case document", "case statement", "case"] },
+  { view: "settings", label: "Settings", words: ["settings", "preferences", "areas", "purposes", "activities", "parts of my job", "categories", "tags", "mileage rate", "sign out"] },
 ];
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -153,6 +153,7 @@ export function matchCommands(input: string, ctx: CommandContext): Command[] {
   PLACES.filter((p) => p.words.some((w) => w === where || (where.length > 1 && w.startsWith(where)) || hasWord(w))).forEach(go);
 
   // Help
+  if (/^glossary$|\bwords\b|\bdefinitions?\b/.test(q)) add({ id: "help-glossary", label: "Help: Glossary", hint: "Every word on these screens, in plain language", action: { type: "help", topic: "glossary" } });
   if (/\b(?:help|command|commands|shortcut|shortcuts|ctrl)\b/.test(q)) add({ id: "help-commands", label: "Help: the command bar", hint: "What you can type here", action: { type: "help", topic: "commands" } });
   if (!isQuestion) helpHits();
 

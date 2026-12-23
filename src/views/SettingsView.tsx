@@ -152,15 +152,15 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
 
       <TagSection
         kind="category"
-        note="A category says what an entry's time serves, such as a lever, a campaign or a special project. An entry can carry several. Deleting one removes it from its entries; the entries stay."
+        note="What is this work for? A purpose is what an entry's time serves, such as a campaign or a special project. An entry can have several. Deleting one removes it from its entries; the entries stay."
       />
       <TagSection
         kind="subcategory"
-        note="A subcategory divides one area into its kinds of work, such as the parts of your job inside Work. It is offered only on entries in its area, and an entry can carry several. Every list and report can be narrowed to one."
+        note="Which of my duties is this? A part of your job belongs to one area, such as Major gifts inside Work. It is offered only on entries in that area, and an entry can have several. Every list and report can be narrowed to one."
       />
       <TagSection
         kind="tag"
-        note="A tag says what kind of activity it was, such as donor contact or writing. An entry can carry several. Deleting one removes it from its entries; the entries stay."
+        note="What was I doing? An activity is the kind of work it was, such as donor contact or writing. An entry can have several. Deleting one removes it from its entries; the entries stay."
       />
 
       <section aria-labelledby="expenses-h">
@@ -191,7 +191,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
 
       <section aria-labelledby="data-h">
         <h2 id="data-h">Your data</h2>
-        <p className="muted">A backup is one file holding every entry, step, time block, tag and expense line. Photo files stay in storage and are not in the file.</p>
+        <p className="muted">A backup is one file holding every entry, step, time block, purpose, activity and expense line. Photo files stay in storage and are not in the file.</p>
         <button className="btn" disabled={dataBusy} onClick={() => void backUp()}>
           Download a backup
         </button>
@@ -307,9 +307,9 @@ function TagSection({ kind, note }: { kind: TagKind; note: string }) {
         </ul>
       )}
       <form className="quick gap-top" onSubmit={(e) => void add(e)}>
-        <input type="text" aria-label={`New ${one} name`} placeholder={`Add a ${one}…`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <input type="text" aria-label={`New ${one} name`} placeholder={`Add ${KIND_WORDS[kind].a}…`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
         {kind === "subcategory" && (
-          <select aria-label="Area the new subcategory belongs to" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+          <select aria-label="Area the new part of my job belongs to" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
             {ledger.areas.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -323,7 +323,7 @@ function TagSection({ kind, note }: { kind: TagKind; note: string }) {
       </form>
       {taken && name.trim() !== "" && (
         <p className="muted small note" role="status">
-          “{taken.name}” is already a {KIND_WORDS[taken.kind].one}.
+          “{taken.name}” is already {KIND_WORDS[taken.kind].a}.
         </p>
       )}
     </section>
@@ -347,7 +347,7 @@ function TagRow({ tag, uses }: { tag: Tag; uses: number }) {
       <input className="grow" type="text" aria-label={`Name of ${KIND_WORDS[tag.kind].one} ${tag.name}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={rename} />
       <span className="row-meta count">{uses}</span>
       {tag.kind === "subcategory" && (
-        <select aria-label={`Area of subcategory ${tag.name}`} value={tag.area_id ?? ""} onChange={(e) => void ledger.updateTag(tag.id, { area_id: e.target.value || null })}>
+        <select aria-label={`Area of ${tag.name}`} value={tag.area_id ?? ""} onChange={(e) => void ledger.updateTag(tag.id, { area_id: e.target.value || null })}>
           <option value="">Any area</option>
           {ledger.areas.map((a) => (
             <option key={a.id} value={a.id}>

@@ -106,11 +106,20 @@ export type TagKind = "tag" | "category" | "subcategory";
 
 /** The three kinds of label, in the order they are shown, and how each is named. */
 export const LABEL_KINDS: TagKind[] = ["category", "subcategory", "tag"];
-export const KIND_WORDS: Record<TagKind, { title: string; one: string }> = {
-  category: { title: "Categories", one: "category" },
-  subcategory: { title: "Subcategories", one: "subcategory" },
-  tag: { title: "Tags", one: "tag" },
+export const KIND_WORDS: Record<TagKind, { title: string; one: string; a: string; field: string }> = {
+  category: { title: "Purposes", one: "purpose", a: "a purpose", field: "Purpose" },
+  subcategory: { title: "Parts of my job", one: "part of my job", a: "a part of my job", field: "Part of my job" },
+  tag: { title: "Activities", one: "activity", a: "an activity", field: "Activity" },
 };
+/** The filter that offers all three kinds of label. */
+export const ANY_LABEL = "Purpose, part of my job or activity";
+/** The totals keep time with no label under a fixed key; this is how the screens name it. */
+const UNLABELED: Record<string, string> = {
+  "No category": "Purpose not chosen",
+  "No subcategory": "Part of my job not chosen",
+  "No tag": "Activity not chosen",
+};
+export const labelText = (label: string) => UNLABELED[label] ?? label;
 
 /** A label on an entry. A category says what the time serves; a tag says what kind of activity it was. */
 export interface Tag {
@@ -136,11 +145,20 @@ export interface Settings {
 }
 
 export const FLAG_LABELS: Record<PriorityFlag, string> = {
-  executive_directive: "Directive",
+  executive_directive: "Asked for by my supervisor",
   hard_deadline: "Hard deadline",
-  strategic_investment: "Invest",
+  strategic_investment: "Long-term work",
   annual_plan: "Annual plan",
   delegated: "Delegated",
+};
+
+/** The question under each priority. */
+export const FLAG_ASKS: Record<PriorityFlag, string> = {
+  executive_directive: "Who is waiting on this?",
+  hard_deadline: "What happens if I miss it?",
+  strategic_investment: "What will this make possible later?",
+  annual_plan: "Which part of the plan is this?",
+  delegated: "When will I check on it?",
 };
 
 export const FLAG_ORDER: PriorityFlag[] = [

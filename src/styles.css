@@ -684,3 +684,26 @@ section[aria-label="Delegated"] > h2 { background: var(--area-sky); color: var(-
 .chip.pick.on .dot { border: 2px solid var(--on-primary); width: 12px; height: 12px; }
 .book-new { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .book-new .field-row { width: 100%; }
+
+/* The question under a label: what the word is there to make you ask. */
+.ask { margin: 2px 0 0; font-size: 13px; font-weight: 400; font-style: italic; color: var(--sub); }
+.day-head .ask { color: var(--on-band); }
+h2 + .ask { margin: -4px 0 8px; }
+.word-help { min-width: 44px; min-height: 44px; margin: -8px 0; background: none; border: 0; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; cursor: pointer; }
+.move .word-help { justify-self: start; align-self: flex-start; margin-left: -14px; }
+.word-means { display: grid; gap: 6px; flex-basis: 100%; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 14px; line-height: 1.45; }
+.glossary { margin: 0; display: grid; gap: 10px; }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 2px 0 0; line-height: 1.45; }
+
+/* Quick Tips on Today */
+.tips { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tips h2 { margin: 0; padding: 0 14px; border-radius: 0; }
+.tips-head { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.tips-head svg:last-child { margin-left: auto; }
+.tips-body { padding: 10px 14px 4px; }
+.tips-title { display: block; margin-top: 2px; }
+.tips-body p { margin: 2px 0 0; line-height: 1.45; }
+.tips-actions { display: flex; gap: 20px; }
+.tips-actions .link-row { width: auto; color: var(--accent); cursor: pointer; }
+@media print { .tips { display: none; } }

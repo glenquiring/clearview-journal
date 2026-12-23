@@ -35,7 +35,7 @@ export default function SearchView({ onOpen, initialText = "" }: { onOpen: (targ
 
       <label className="field">
         <span>Words</span>
-        <input type="search" placeholder="Title, person, place, notes or tag" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
+        <input type="search" placeholder="Title, person, place, notes or activity" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
       <div className="field-row">
         <label className="field half">
@@ -69,9 +69,9 @@ export default function SearchView({ onOpen, initialText = "" }: { onOpen: (targ
           </select>
         </label>
         <label className="field half">
-          <span>Tag</span>
+          <span>Purpose or activity</span>
           <select value={filters.tagId} onChange={(e) => set({ tagId: e.target.value })}>
-            <option value="">Any tag</option>
+            <option value="">Any</option>
             {tags.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}

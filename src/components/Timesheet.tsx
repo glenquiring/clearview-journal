@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fmtClock, fmtLongDate, fmtShortDate } from "../lib/dates";
 import { groupSheet, SheetArrange, SheetFocus, sheetHours, SheetLine, sheetLines } from "../lib/journal";
-import { Commitment, CONTACT_LABELS, CONTACT_ORDER, ContactType, TimeBlock } from "../lib/types";
+import { ANY_LABEL, Commitment, CONTACT_LABELS, CONTACT_ORDER, ContactType, KIND_WORDS, labelText, TimeBlock } from "../lib/types";
 
 interface Heading {
   name: string;
@@ -26,10 +26,10 @@ function loadHeading(): Heading {
 }
 
 const ARRANGE: { value: SheetArrange; label: string }[] = [
-  { value: "category", label: "Category" },
-  { value: "subcategory", label: "Subcategory" },
+  { value: "category", label: "Purpose" },
+  { value: "subcategory", label: "Part of my job" },
   { value: "day", label: "Day" },
-  { value: "tag", label: "Tag" },
+  { value: "tag", label: "Activity" },
 ];
 
 interface Props {
@@ -129,8 +129,8 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
         </div>
         <p className="muted small note">
           {focus
-            ? `Reporting on ${focus.name} only. Choose “All” under “Category, subcategory or tag” above to report on everything.`
-            : "To report on one category, subcategory or tag alone, choose it under “Category, subcategory or tag” above."}
+            ? `Reporting on ${focus.name} only. Choose “All” under “${ANY_LABEL}” above to report on everything.`
+            : `To report on one alone, choose it under “${ANY_LABEL}” above.`}
         </p>
         <div className="field-row">
           <label className="field grow">
@@ -195,9 +195,9 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                   {!byDay && <th scope="col" className="ts-date">Date</th>}
                   <th scope="col" className="ts-time">Time</th>
                   <th scope="col" className="ts-label">Description</th>
-                  {showCategory && <th scope="col" className="ts-label">Category</th>}
-                  {showSub && <th scope="col" className="ts-label">Subcategory</th>}
-                  {showTags && <th scope="col" className="ts-label">Tags</th>}
+                  {showCategory && <th scope="col" className="ts-label">Purpose</th>}
+                  {showSub && <th scope="col" className="ts-label">Part of my job</th>}
+                  {showTags && <th scope="col" className="ts-label">Activity</th>}
                   <th scope="col">Hours</th>
                 </tr>
               </thead>
@@ -205,7 +205,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
                 <tbody key={group.label}>
                   <tr className="ts-group">
                     <th scope="colgroup" colSpan={columns - 1} className="ts-label">
-                      {byDay ? fmtLongDate(group.label) : group.label}
+                      {byDay ? fmtLongDate(group.label) : labelText(group.label)}
                     </th>
                     <td className="ts-strong">{hours(group.minutes)}</td>
                   </tr>
@@ -266,7 +266,7 @@ export default function Timesheet({ commitments, blocks, from, to, categoryNames
 
         {shared && (
           <p className="ts-fine">
-            Where an entry served more than one {focus ? focus.kind : arrange === "day" ? "category" : arrange}, its time is divided evenly between them, so the hours shown can be
+            Where an entry served more than one {KIND_WORDS[focus ? focus.kind : arrange === "day" ? "category" : arrange].one}, its time is divided evenly between them, so the hours shown can be
             less than the clock time.
           </p>
         )}
