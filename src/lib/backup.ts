@@ -14,6 +14,8 @@ const TABLES = [
   "commitments",
   "time_blocks",
   "commitment_tags",
+  "task_steps",
+  "task_counts",
   "expense_lines",
   "expense_photos",
   "health_days",
@@ -27,9 +29,11 @@ const GENERATED: Partial<Record<TableName, string[]>> = { expense_lines: ["total
 /** The column that is never null in each table, used to say "every row". */
 const ANY_ROW: Record<TableName, string> = {
   areas: "id", expense_categories: "id", tags: "id", repeats: "id", commitments: "id", time_blocks: "id",
-  commitment_tags: "commitment_id", expense_lines: "id", expense_photos: "id",
+  commitment_tags: "commitment_id", task_steps: "id", task_counts: "id", expense_lines: "id", expense_photos: "id",
   health_days: "day", health_measures: "id", health_heart_tests: "id",
 };
+/** Tables whose rows the database removes along with their task, so clearing the tasks clears these too. */
+const ON_TASKS: TableName[] = ["task_steps", "task_counts"];
 const PAGE = 1000;
 const CHUNK = 500;
 
@@ -109,6 +113,11 @@ export function cleanRow(table: TableName, row: Row): Row {
  */
 export async function restoreBackup(backup: BackupFile, onStep: (message: string) => void): Promise<void> {
   const kept = new Set(backup.absent ?? []);
+  // A backup from before steps existed says nothing about them. Hold on to the ones here and
+  // put back those whose task is in the backup.
+  const taskIds = new Set(backup.tables.commitments.map((row) => row.id));
+  const held = new Map<TableName, Row[]>();
+  for (const table of ON_TASKS) if (kept.has(table)) held.set(table, (await readAll(table)).filter((row) => taskIds.has(row.commitment_id)));
   for (const table of [...TABLES].reverse()) {
     if (kept.has(table)) continue;
     onStep(`Clearing ${table.replace(/_/g, " ")}…`);
@@ -116,8 +125,8 @@ export async function restoreBackup(backup: BackupFile, onStep: (message: string
     if (cleared.error) throw new Error(cleared.error.message);
   }
   for (const table of TABLES) {
-    if (kept.has(table)) continue;
-    const rows = backup.tables[table].map((row) => cleanRow(table, row));
+    if (kept.has(table) && !held.has(table)) continue;
+    const rows = (held.get(table) ?? backup.tables[table]).map((row) => cleanRow(table, row));
     for (let i = 0; i < rows.length; i += CHUNK) {
       onStep(`Restoring ${table.replace(/_/g, " ")} (${Math.min(i + CHUNK, rows.length)} of ${rows.length})…`);
       const inserted = await supabase.from(table).insert(rows.slice(i, i + CHUNK));

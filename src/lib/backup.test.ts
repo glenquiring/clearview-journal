@@ -9,6 +9,7 @@ describe("backup files", () => {
     const old = parseBackup(file({ areas: [{ id: "a" }], commitments: [] }));
     expect(old.absent).toContain("health_days");
     expect(old.absent).toContain("health_measures");
+    expect(old.absent).toContain("task_steps");
     expect(old.absent).not.toContain("areas");
     expect(old.absent).not.toContain("commitments");
     expect(old.tables.health_days).toEqual([]);

@@ -1,4 +1,4 @@
-// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (Phase 7: repeating entries; prefilled new entries)
+// Path: src/components/EntrySheet.tsx   Change type: REPLACEMENT (progress and steps at the top of a task)
 // One sheet for creating and editing every kind of commitment.
 
 import { CalendarPlus, Copy, Download, Play, Square, Trash2, X, Pencil } from "lucide-react";
@@ -13,6 +13,7 @@ import { CommitmentInput, useLedger } from "../lib/store";
 import { CommitmentKind, CONTACT_LABELS, CONTACT_ORDER, ContactType, FLAG_LABELS, FLAG_ORDER, KIND_LABELS, Outcome, OUTCOME_LABELS, OUTCOME_ORDER, PriorityFlag } from "../lib/types";
 import { ExpenseTarget } from "./ExpenseSheet";
 import TagPicker from "./TagPicker";
+import TaskProgress from "./TaskProgress";
 
 /** Values a new entry can start with, for example from Claude capture. Times are HH:MM. */
 export interface Prefill {
@@ -231,6 +232,8 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
               ))}
             </div>
           )}
+
+          {existing?.kind === "task" && <TaskProgress task={existing} />}
 
           <label className="field">
             <span>Title</span>

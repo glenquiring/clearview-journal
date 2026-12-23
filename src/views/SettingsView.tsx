@@ -191,7 +191,7 @@ export default function SettingsView({ email, onBack }: { email: string; onBack:
 
       <section aria-labelledby="data-h">
         <h2 id="data-h">Your data</h2>
-        <p className="muted">A backup is one file holding every entry, time block, tag and expense line. Photo files stay in storage and are not in the file.</p>
+        <p className="muted">A backup is one file holding every entry, step, time block, tag and expense line. Photo files stay in storage and are not in the file.</p>
         <button className="btn" disabled={dataBusy} onClick={() => void backUp()}>
           Download a backup
         </button>

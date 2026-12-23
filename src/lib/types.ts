@@ -46,6 +46,29 @@ export interface Commitment {
   repeat_on?: string | null;
   /** Set on an event imported from a calendar file. */
   external_uid?: string | null;
+  /** The day it was put on today's list, as YYYY-MM-DD (migration 014). */
+  starred_on?: string | null;
+  /** Repeated work: the number to reach. A task has this or steps, not both. */
+  count_target?: number | null;
+}
+
+/** One step inside a task (migration 014). */
+export interface TaskStep {
+  id: string;
+  commitment_id: string;
+  title: string;
+  sort_order: number;
+  /** When it was finished; null while it is still to do. */
+  done_at: string | null;
+  created_at: string;
+}
+
+/** One addition to a task's count. */
+export interface TaskCount {
+  id: string;
+  commitment_id: string;
+  amount: number;
+  counted_at: string;
 }
 
 export interface TimeBlock {

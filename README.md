@@ -283,3 +283,25 @@ Setting it up:
 3. Deploy the `mcp` function with JWT verification **off** (the function checks the token itself, so that a
    request without one gets the 401 that tells Claude where to sign in).
 4. In Claude, add a custom connector with the address above and sign in when asked.
+
+## Today's list, steps and movement (added December 22, 2026)
+
+| Path | Change | Purpose |
+|---|---|---|
+| `supabase/migrations/014_today_steps.sql` | NEW | `starred_on` and `count_target` on `commitments`; tables `task_steps` and `task_counts`, owner-only and closed to connected apps |
+| `src/lib/progress.ts`, `progress.test.ts` | NEW | Progress, the 14-day strip, stalled tasks, today's list; tests |
+| `src/components/TaskProgress.tsx` | NEW | Progress, steps and counting at the top of a task |
+| `src/components/TaskRow.tsx`, `EntrySheet.tsx`, `src/views/TodayView.tsx`, `SettingsView.tsx`, `src/App.tsx`, `src/lib/store.tsx`, `types.ts`, `backup.ts`, `backup.test.ts`, `help.ts`, `src/styles.css` | REPLACEMENT | Stars, today's list, saving, backup, help |
+
+**Deployment sequence:** run `014_today_steps.sql` in Supabase **first**, then deploy the code. The migration only adds, so the present app keeps working in between. The new code cannot load the journal until the migration has run.
+
+**Test checklist**
+
+- [ ] Today: tap a star under "Could go on today's list"; the task moves up and the count changes
+- [ ] Add a task on Today; it lands on today's list
+- [ ] Open a task, add three steps, check one off; the row shows "1 of 3 steps"
+- [ ] Edit steps: reword one, move one up, delete one
+- [ ] Open another task, enter a number to reach, press "One more done", then "Undo last"
+- [ ] Run a timer on a task with no step finished; today's square is outlined
+- [ ] The next day, an unfinished task says "Carried over"
+- [ ] Settings: download a backup

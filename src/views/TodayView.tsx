@@ -1,4 +1,4 @@
-// Path: src/views/TodayView.tsx   Change type: REPLACEMENT (Phase 6: microphone opens Claude capture)
+// Path: src/views/TodayView.tsx   Change type: REPLACEMENT (today's list in place of all open tasks)
 // A view of the ledger for one day. It holds no ledger data of its own.
 
 import { ChevronLeft, ChevronRight, Mic, Play, Plus, Settings as SettingsIcon, Square } from "lucide-react";
@@ -9,6 +9,7 @@ import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtSh
 import { useDisplay } from "../lib/display";
 import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones, withoutFutureRepeats } from "../lib/ledger";
 import { useNow } from "../lib/now";
+import { suggestions, todaysList } from "../lib/progress";
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";
 
@@ -18,9 +19,13 @@ interface Props {
   onOpen: (target: SheetTarget) => void;
   onSettings: () => void;
   onSpeak: () => void;
+  onAllTasks: () => void;
 }
 
-export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: Props) {
+/** How many open tasks are offered under today's list. The rest are on the Tasks screen. */
+const OFFERED = 5;
+
+export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks }: Props) {
   const ledger = useLedger();
   const { areas, blocks, settings, visible } = ledger;
   const { meta, areaColor } = useDisplay();
@@ -32,6 +37,11 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: 
 
   const agenda = buildAgenda(visible, blocks, day, now);
   const tasks = openTasks(withoutFutureRepeats(visible, today));
+  // The list belongs to today. Other days keep the plain list of open tasks.
+  const isToday = day === today;
+  const list = todaysList(visible, today);
+  const listDone = list.filter((t) => t.done).length;
+  const offered = suggestions(tasks, today);
   const milestone = upcomingMilestones(visible, day)[0];
   const runningCommitment = running ? ledger.commitments.find((c) => c.id === running.commitment_id) : undefined;
   const offset = dayDiff(today, day);
@@ -42,7 +52,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: 
     const title = quick.trim();
     if (!title || busy) return;
     setBusy(true);
-    const ok = await ledger.addCommitment({ kind: "task", title, area_id: areas[0]?.id ?? null });
+    const ok = await ledger.addCommitment({ kind: "task", title, area_id: areas[0]?.id ?? null, starred_on: isToday ? today : null });
     if (ok) setQuick("");
     setBusy(false);
   };
@@ -91,12 +101,12 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: 
 
       <form className="quick" onSubmit={addQuick}>
         <label className="sr-only" htmlFor="quick-add">
-          Add a task
+          {isToday ? "Add to today's list" : "Add a task"}
         </label>
         <input
           id="quick-add"
           type="text"
-          placeholder="Add a task…"
+          placeholder={isToday ? "Add to today…" : "Add a task…"}
           value={quick}
           maxLength={200}
           onChange={(e) => setQuick(e.target.value)}
@@ -181,8 +191,38 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak }: 
         </section>
 
         <section aria-labelledby="tasks-h">
-          <h2 id="tasks-h">Tasks</h2>
-          {tasks.length === 0 ? (
+          <h2 id="tasks-h">
+            {isToday ? "Today's list" : "Tasks"}
+            {isToday && list.length > 0 && <span className="count">{listDone} of {list.length} done</span>}
+          </h2>
+          {isToday ? (
+            <>
+              {list.length === 0 ? (
+                <p className="empty">Nothing picked for today yet. {offered.length > 0 ? "Tap the star on a task below, or add one above." : "Add one above."}</p>
+              ) : (
+                <ul className="list">
+                  {list.map((t) => (
+                    <TaskRow key={t.id} task={t} today={today} onOpen={(id) => onOpen({ mode: "edit", id })} />
+                  ))}
+                </ul>
+              )}
+              {offered.length > 0 && (
+                <div className="suggest">
+                  <h2 id="suggest-h">Could go on today's list</h2>
+                  <ul className="list">
+                    {offered.slice(0, OFFERED).map((t) => (
+                      <TaskRow key={t.id} task={t} today={today} onOpen={(id) => onOpen({ mode: "edit", id })} />
+                    ))}
+                  </ul>
+                  {offered.length > OFFERED && (
+                    <button className="btn small gap-top" onClick={onAllTasks}>
+                      All tasks ({offered.length - OFFERED} more)
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          ) : tasks.length === 0 ? (
             <p className="empty">No open tasks.</p>
           ) : (
             <ul className="list">

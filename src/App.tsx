@@ -230,7 +230,7 @@ function Shell({ email }: { email: string }) {
       </nav>
       <div className="screen">
         {view === "today" && (
-          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} />
+          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} onAllTasks={() => setView("tasks")} />
         )}
         {view === "week" && (
           <WeekView

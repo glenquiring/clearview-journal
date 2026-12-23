@@ -24,7 +24,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "The area buttons under the date (Work, Personal and so on) show or hide each area's entries.",
       ] },
       { heading: "Adding entries", items: [
-        "Type in “Add a task…” and press Add for a quick task in your first area.",
+        "Type in “Add to today…” and press Add for a quick task in your first area. It goes straight onto today's list.",
         "The plus button opens the full panel, where you choose Task, Appointment, Milestone or Time log.",
         "The microphone opens Speak it in, where Claude sorts what you say into entries.",
       ] },
@@ -32,8 +32,14 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Appointments and time logs for the day, in time order. Each shows its planned time and the actual time recorded so far.",
         "Select an entry to open it, change it, record time, or send it to Outlook.",
       ] },
+      { heading: "Today's list", items: [
+        "The tasks you have picked for today, with how many are done. Tap a task's star to put it on the list or take it off.",
+        "A task you don't finish stays on the list the next day and says “Carried over”. A finished one leaves the list overnight.",
+        "“Could go on today's list” offers up to five more: overdue tasks first, then ones due within a week, then by priority. Every task is on the Tasks screen.",
+        "On any other day, this part of the screen lists your open tasks instead.",
+      ] },
       { heading: "Tasks and the timer", items: [
-        "Open tasks are listed by priority, then by due date. Overdue tasks say how many days.",
+        "Overdue tasks say how many days. A task with steps or a count shows how far along it is.",
         "Check the box to mark a task done. Press the play button to start a timer on it.",
         "Only one timer runs at a time. It shows at the top of the screen; press the square to stop it, and the time is recorded on that entry.",
         "A repeating task shows only when it is due, plus the next one coming.",
@@ -176,6 +182,10 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Press Task to add one. Check the box to mark it done; the play button starts a timer.",
         "Select a task to open it and set its due date, priority, area, tags and notes.",
         "The area buttons at the top of Today also control which areas show here.",
+      ] },
+      { heading: "Stars and stalled tasks", items: [
+        "Tap the star to put a task on today's list.",
+        "“No movement for 9 days” means work on the task has begun but nothing has been finished in a week or more. A task you have not started is never marked this way.",
       ] },
       { heading: "Narrowing the list", items: [
         "“Category, subcategory or tag” shows only the tasks carrying the one you choose.",
@@ -366,6 +376,17 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Repeats: a new entry can repeat daily, on weekdays, weekly, every 2 weeks, monthly, every 3 months or yearly, with an optional end date.",
         "Each repeat is an ordinary entry. Changing one changes only that one. “Stop repeating” removes the untouched future ones.",
       ] },
+      { heading: "Steps and counting", items: [
+        "Open a saved task to see its progress at the top. Everything there saves at once; you don't need “Save changes”.",
+        "Add a step for each piece of the work and check them off. The first unfinished one is marked Next. “Edit steps” lets you reword, move up or delete them.",
+        "For repeated work, such as 25 calls, enter the number to reach instead. Then press “One more done” each time, or add several at once. “Undo last” takes back the latest addition.",
+        "A task has steps or a number to reach, not both.",
+      ] },
+      { heading: "Is it moving?", items: [
+        "The strip shows the last 14 days, today at the right. A solid square is a day you finished a step, raised the count or completed the task. An outlined square is a day you recorded time but finished nothing.",
+        "Several outlined squares in a row usually mean the next step is too big. Split it.",
+        "Adding a step lowers the share that is done, because there is more to do.",
+      ] },
       { heading: "Time", items: [
         "Planned time is the appointment's scheduled start and end.",
         "Actual time is what you recorded, by timer or by adding it by hand. Totals are added up from these, never typed in.",
@@ -417,6 +438,10 @@ export const HELP: Record<HelpKey, HelpTopic> = {
 
 /** Jobs that cross screens, each answered in a sentence or two. */
 export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
+  { question: "How do I pick what to do today?", answer: "Tap the star on a task, on Today or on Tasks. It goes onto today's list and stays there until it is done or you take the star off.", topic: "today" },
+  { question: "How do I break a task into steps?", answer: "Open the saved task. At the top, type in “Add a step…” and press Add. Check each one off as you finish it.", topic: "entry" },
+  { question: "How do I track repeated work, such as 25 calls?", answer: "Open the saved task, enter the number to reach and press Count. Then press “One more done” after each one.", topic: "entry" },
+  { question: "What does “No movement” mean on a task?", answer: "You have begun the task, but have not finished a step, raised its count or completed it for 7 days or more.", topic: "tasks" },
   { question: "How do I send an appointment to Outlook?", answer: "Open the saved appointment and scroll to “Send to Outlook”. Choose Outlook on the web, Calendar file, or Copy as text.", topic: "entry" },
   { question: "How do I send many entries to Outlook at once?", answer: "Open Outlook in the navigation, choose “Send to Outlook”, pick the dates, and download one calendar file to open in Outlook.", topic: "import" },
   { question: "How do I bring my Outlook calendar in?", answer: "Save the calendar from Outlook as an .ics file, then choose it under Outlook, “Bring in from Outlook”.", topic: "import" },

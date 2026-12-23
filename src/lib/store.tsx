@@ -1,4 +1,4 @@
-// Path: src/lib/store.tsx   Change type: REPLACEMENT (Phase 7: repeating entries and calendar import)
+// Path: src/lib/store.tsx   Change type: REPLACEMENT (today's list, steps and counting)
 // The one place that reads and writes the ledger. Views never talk to
 // Supabase directly and never keep their own copy of ledger data.
 
@@ -6,6 +6,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { addDays, combine, localDateStr } from "./dates";
 import { ImportedEvent } from "./icsImport";
 import { blocksOf, runningBlock } from "./ledger";
+import { countsOf, stepsOf } from "./progress";
 import { MAX_PHOTO_BYTES, photoProblem, preparePhoto } from "./photo";
 import { horizonDays, occurrences, RepeatRule } from "./repeats";
 import { supabase } from "./supabase";
@@ -14,16 +15,20 @@ import {
   Area, AreaColor, Commitment, CommitmentKind, ExpenseCategory, ExpenseLine, ExpensePhoto, ExpenseStatus, PaidWith,
   PriorityFlag, Repeat, Settings, Tag, TagLink, ThemeName, TimeBlock,
   TagKind,
+  TaskCount,
+  TaskStep,
   ContactType,
   Outcome,
 } from "./types";
 
 const AREA_COLS = "id,name,color,sort_order";
 const COMMITMENT_COLS =
-  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome,source";
+  "id,kind,title,area_id,person,location,notes,due_date,priority_flag,delegated_to,done,done_at,sent_to_outlook_at,created_at,updated_at,repeat_id,repeat_on,external_uid,contact_type,outcome,source,starred_on,count_target";
 const REPEAT_COLS =
   "id,kind,title,area_id,person,location,notes,priority_flag,delegated_to,tag_ids,start_time,end_time,frequency,every,starts_on,ends_on,generated_through";
 const BLOCK_COLS = "id,commitment_id,kind,starts_at,ends_at";
+const STEP_COLS = "id,commitment_id,title,sort_order,done_at,created_at";
+const COUNT_COLS = "id,commitment_id,amount,counted_at";
 const TAG_COLS = "id,name,color,kind,area_id";
 const LINK_COLS = "commitment_id,tag_id";
 const SETTINGS_COLS = "theme,hidden_area_ids,mileage_rate";
@@ -83,6 +88,8 @@ export interface CommitmentInput {
   /** A contact entry. Left out, an update keeps what is stored. */
   contact_type?: ContactType | null;
   outcome?: Outcome | null;
+  /** A new task: put it on today's list. Left out, an update keeps what is stored. */
+  starred_on?: string | null;
   /** Appointment: the planned block. */
   planned?: Span;
   /** Time log: the actual block. */
@@ -101,6 +108,8 @@ interface Snapshot {
   expenses: ExpenseLine[];
   photos: ExpensePhoto[];
   repeats: Repeat[];
+  steps: TaskStep[];
+  counts: TaskCount[];
   settings: Settings;
 }
 
@@ -131,6 +140,19 @@ interface LedgerContext extends Snapshot {
   markSentToOutlook: (id: string) => Promise<boolean>;
   /** Marks many entries as sent, after a calendar file holding them was downloaded. */
   markManySentToOutlook: (ids: string[]) => Promise<boolean>;
+  /** Puts a task on today's list, or takes it off. */
+  setStarred: (id: string, starred: boolean) => Promise<boolean>;
+  addStep: (taskId: string, title: string) => Promise<boolean>;
+  setStepDone: (stepId: string, done: boolean) => Promise<boolean>;
+  renameStep: (stepId: string, title: string) => Promise<boolean>;
+  /** Moves a step up one place in its task. */
+  moveStepUp: (stepId: string) => Promise<boolean>;
+  deleteStep: (stepId: string) => Promise<boolean>;
+  /** Sets the number a task counts toward; null stops counting and removes what was counted. */
+  setCountTarget: (taskId: string, target: number | null) => Promise<boolean>;
+  addCount: (taskId: string, amount: number) => Promise<boolean>;
+  /** Removes the latest addition to a task's count. */
+  undoCount: (taskId: string) => Promise<boolean>;
   /** Creates a tag, or returns the existing one with that name. */
   addTag: (name: string, color?: AreaColor, kind?: TagKind, areaId?: string | null) => Promise<Tag | null>;
   updateTag: (id: string, patch: Partial<Pick<Tag, "name" | "color" | "area_id">>) => Promise<boolean>;
@@ -175,13 +197,15 @@ const EMPTY: Snapshot = {
   expenses: [],
   photos: [],
   repeats: [],
+  steps: [],
+  counts: [],
   settings: { theme: "navy", hidden_area_ids: [], mileage_rate: null },
 };
 
 function readCache(): Snapshot | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Snapshot) : null;
+    return raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<Snapshot>) } : null;
   } catch {
     return null;
   }
@@ -347,6 +371,7 @@ function commitmentRow(input: CommitmentInput) {
     due_date: input.due_date || null,
     priority_flag: input.priority_flag ?? null,
     delegated_to: input.priority_flag === "delegated" ? blank(input.delegated_to) : null,
+    ...(input.starred_on !== undefined ? { starred_on: input.starred_on } : {}),
     ...(input.contact_type !== undefined ? { contact_type: input.contact_type, outcome: input.contact_type ? (input.outcome ?? null) : null } : {}),
   };
 }
@@ -361,7 +386,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
     try {
       const sinceDay = localDateStr(new Date(Date.now() - HISTORY_DAYS * 86_400_000));
-      const [a, loadedCommitments, loadedBlocks, t, loadedLinks, s, cat, expenses, photos, rep] = await Promise.all([
+      const [a, loadedCommitments, loadedBlocks, t, loadedLinks, s, cat, expenses, photos, rep, steps, counts] = await Promise.all([
         supabase.from("areas").select(AREA_COLS).order("sort_order").order("name"),
         fetchAll<Commitment>(() =>
           supabase.from("commitments").select(COMMITMENT_COLS).or(`done.eq.false,updated_at.gte."${since}"`).order("id"),
@@ -377,6 +402,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         ),
         fetchAll<ExpensePhoto>(() => supabase.from("expense_photos").select(PHOTO_COLS).order("id")),
         supabase.from("repeats").select(REPEAT_COLS).order("created_at"),
+        fetchAll<TaskStep>(() => supabase.from("task_steps").select(STEP_COLS).order("id")),
+        fetchAll<TaskCount>(() => supabase.from("task_counts").select(COUNT_COLS).order("id")),
       ]);
       let commitments = loadedCommitments;
       let blocks = loadedBlocks;
@@ -426,7 +453,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      setData({ areas, commitments, blocks, tags, links, categories, expenses, photos, repeats, settings });
+      setData({ areas, commitments, blocks, tags, links, categories, expenses, photos, repeats, steps, counts, settings });
       setOffline(false);
     } catch (e) {
       const cached = readCache();
@@ -544,6 +571,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const patchCommitment = async (id: string, patch: Partial<Pick<Commitment, "starred_on" | "count_target">>) =>
+      putCommitment(unwrap(await supabase.from("commitments").update(patch).eq("id", id).select(COMMITMENT_COLS).single()) as Commitment);
+
+    const patchStep = async (id: string, patch: Partial<Pick<TaskStep, "title" | "sort_order" | "done_at">>) => {
+      const row = unwrap(await supabase.from("task_steps").update(patch).eq("id", id).select(STEP_COLS).single()) as TaskStep;
+      setData((d) => ({ ...d, steps: d.steps.map((s) => (s.id === id ? row : s)) }));
+    };
+
     const saveSettings = async (patch: Partial<Settings>) => {
       const row = unwrap(
         await supabase
@@ -623,6 +658,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             commitments: d.commitments.filter((c) => c.id !== id),
             blocks: d.blocks.filter((b) => b.commitment_id !== id),
             links: d.links.filter((l) => l.commitment_id !== id),
+            steps: d.steps.filter((s) => s.commitment_id !== id),
+            counts: d.counts.filter((c) => c.commitment_id !== id),
             // Its expenses stay in the journal, no longer linked.
             expenses: d.expenses.map((e) => (e.commitment_id === id ? { ...e, commitment_id: null } : e)),
           }));
@@ -759,6 +796,66 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
               .single(),
           ) as Commitment;
           putCommitment(row);
+        }),
+
+      setStarred: (id, starred) => run(() => patchCommitment(id, { starred_on: starred ? localDateStr() : null })),
+
+      addStep: (taskId, title) =>
+        run(async () => {
+          const last = stepsOf(data.steps, taskId).pop();
+          const row = unwrap(
+            await supabase
+              .from("task_steps")
+              .insert({ commitment_id: taskId, title: title.trim(), sort_order: last ? last.sort_order + 1 : 0 })
+              .select(STEP_COLS)
+              .single(),
+          ) as TaskStep;
+          setData((d) => ({ ...d, steps: [...d.steps, row] }));
+        }),
+
+      setStepDone: (stepId, done) => run(() => patchStep(stepId, { done_at: done ? new Date().toISOString() : null })),
+
+      renameStep: (stepId, title) => run(() => patchStep(stepId, { title: title.trim() })),
+
+      moveStepUp: (stepId) =>
+        run(async () => {
+          const step = data.steps.find((s) => s.id === stepId);
+          if (!step) return;
+          const order = stepsOf(data.steps, step.commitment_id);
+          const at = order.findIndex((s) => s.id === stepId);
+          if (at < 1) return;
+          [order[at - 1], order[at]] = [order[at], order[at - 1]];
+          // Number the steps by their new places; only the ones that changed are written.
+          for (const [i, s] of order.entries()) if (s.sort_order !== i) await patchStep(s.id, { sort_order: i });
+        }),
+
+      deleteStep: (stepId) =>
+        run(async () => {
+          unwrap(await supabase.from("task_steps").delete().eq("id", stepId).select("id"));
+          setData((d) => ({ ...d, steps: d.steps.filter((s) => s.id !== stepId) }));
+        }),
+
+      setCountTarget: (taskId, target) =>
+        run(async () => {
+          if (target === null) {
+            unwrap(await supabase.from("task_counts").delete().eq("commitment_id", taskId).select("id"));
+            setData((d) => ({ ...d, counts: d.counts.filter((c) => c.commitment_id !== taskId) }));
+          }
+          await patchCommitment(taskId, { count_target: target });
+        }),
+
+      addCount: (taskId, amount) =>
+        run(async () => {
+          const row = unwrap(await supabase.from("task_counts").insert({ commitment_id: taskId, amount }).select(COUNT_COLS).single()) as TaskCount;
+          setData((d) => ({ ...d, counts: [...d.counts, row] }));
+        }),
+
+      undoCount: (taskId) =>
+        run(async () => {
+          const last = countsOf(data.counts, taskId).pop();
+          if (!last) return;
+          unwrap(await supabase.from("task_counts").delete().eq("id", last.id).select("id"));
+          setData((d) => ({ ...d, counts: d.counts.filter((c) => c.id !== last.id) }));
         }),
 
       addTag: async (name, color = "sky", kind = "tag", areaId = null) => {
@@ -994,6 +1091,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
               .map((c) => (!ended && c.repeat_id === repeatId ? { ...c, repeat_id: null } : c)),
             blocks: d.blocks.filter((b) => !gone.has(b.commitment_id)),
             links: d.links.filter((l) => !gone.has(l.commitment_id)),
+            steps: d.steps.filter((s) => !gone.has(s.commitment_id)),
+            counts: d.counts.filter((c) => !gone.has(c.commitment_id)),
           }));
         }),
 
