@@ -38,7 +38,7 @@ export interface CommandContext {
 }
 
 const PLACES: { view: GoView; label: string; words: string[] }[] = [
-  { view: "today", label: "Today", words: ["today", "home", "day"] },
+  { view: "today", label: "On Deck", words: ["on deck", "deck", "today", "home", "day"] },
   { view: "journal", label: "Journal", words: ["journal", "log", "time journal", "timesheet", "log a call", "log call", "log a visit", "log visit", "call log", "contact log", "calls", "visits", "plan ahead", "block time"] },
   { view: "week", label: "Week", words: ["week", "calendar", "upcoming", "future appointments", "appointments"] },
   { view: "tasks", label: "Tasks", words: ["tasks", "task list", "to do", "todo"] },

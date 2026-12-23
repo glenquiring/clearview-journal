@@ -536,7 +536,7 @@ function PlanTab({ day }: { day: string }) {
       if (await ledger.addCommitment({ kind: "appointment", title: r.title.trim(), area_id: areaId || null, tag_ids: labelsForArea(ledger.tags, tagIds, areaId || null), planned: { start: combine(date, r.start), end: combine(date, r.end) } })) added += 1;
     }
     if (added === filled.length) {
-      setSaved(`Blocked ${added} ${added === 1 ? "stretch" : "stretches"} on ${fmtLongDate(date)}. They are on Today and Week as appointments.`);
+      setSaved(`Blocked ${added} ${added === 1 ? "stretch" : "stretches"} on ${fmtLongDate(date)}. You will see them in On Deck and Week.`);
       setRows([{ key: Date.now(), title: "", start: "09:00", end: "10:00" }]);
     }
     setBusy(false);

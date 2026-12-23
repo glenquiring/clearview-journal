@@ -1,5 +1,5 @@
 // Path: src/components/AreaFilter.tsx   Change type: NEW
-// One tap shows one area. The choice holds on Today, Week, Tasks and the Year plan.
+// One tap shows one area. The choice holds in On Deck, Week, Tasks and the Year plan.
 
 import { useLedger } from "../lib/store";
 import { areaVar } from "../lib/themes";

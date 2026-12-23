@@ -45,7 +45,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
   const milestone = upcomingMilestones(visible, day)[0];
   const runningCommitment = running ? ledger.commitments.find((c) => c.id === running.commitment_id) : undefined;
   const offset = dayDiff(today, day);
-  const heading = offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : offset === -1 ? "Yesterday" : fmtShortDate(day);
+  const heading = offset === 0 ? "On Deck" : offset === 1 ? "Tomorrow" : offset === -1 ? "Yesterday" : fmtShortDate(day);
 
   const addQuick = async (e: FormEvent) => {
     e.preventDefault();

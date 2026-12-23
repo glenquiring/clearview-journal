@@ -16,11 +16,11 @@ export interface HelpTopic {
 
 export const HELP: Record<HelpKey, HelpTopic> = {
   today: {
-    title: "Today",
+    title: "On Deck",
     intro: "One day at a glance: what is scheduled, what is open, and what time you have recorded.",
     sections: [
       { heading: "Moving around", items: [
-        "The arrows beside the date go back or forward a day. Choosing Today in the navigation returns to today.",
+        "The arrows beside the date go back or forward a day. Choosing On Deck in the navigation returns to today.",
         "Tap an area under the date (Work, Personal and so on) to see only that area. Tap “All” to see everything. An entry with no area shows only under “All”.",
       ] },
       { heading: "Adding entries", items: [
@@ -72,7 +72,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Calls & visits", items: ["Every call and visit, newest first. Find one by name or by words in the notes, or show one kind only."] },
       { heading: "Plan ahead", items: [
         "Reserve time for several things in one step: choose the day, then give each block a name, a start and an end.",
-        "Each block becomes an appointment on Today and Week, and can be sent to Outlook.",
+        "Each block becomes an appointment in On Deck and Week, and can be sent to Outlook.",
       ] },
     ],
     tip: "Log a call the moment it ends. A journal filled in from memory on Friday is mostly guesses.",
@@ -155,7 +155,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       ] },
       { heading: "Moving around", items: [
         "The arrows move a week at a time. “Go to a date” jumps straight to the week holding any date, however far off.",
-        "Select a day's heading to open that day in Today.",
+        "Select a day's heading to open that day in On Deck.",
         "Select any entry to open it.",
       ] },
       { heading: "Upcoming: everything dated ahead", items: [
@@ -182,7 +182,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Working the list", items: [
         "Press Task to add one. Check the box to mark it done; the play button starts a timer.",
         "Select a task to open it and set its due date, priority, area, tags and notes.",
-        "The area buttons hold across Today, Week, Tasks and the Year plan: pick one here and it is picked there. Reports and Search cover every area and have their own area choice.",
+        "The area buttons hold across On Deck, Week, Tasks and the Year plan: pick one here and it is picked there. Reports and Search cover every area and have their own area choice.",
       ] },
       { heading: "Stars and stalled tasks", items: [
         "Tap the star to put a task on today's list.",
@@ -445,7 +445,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
 
 /** Jobs that cross screens, each answered in a sentence or two. */
 export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
-  { question: "How do I pick what to do today?", answer: "Tap the star on a task, on Today or on Tasks. It goes onto today's list and stays there until it is done or you take the star off.", topic: "today" },
+  { question: "How do I pick what to do today?", answer: "Tap the star on a task, in On Deck or Tasks. It goes onto today's list and stays there until it is done or you take the star off.", topic: "today" },
   { question: "How do I put a task on a certain day?", answer: "Give it a due date if it must be done that day: it joins today's list when the day comes. To set aside hours for it, open the task and press “Book time”.", topic: "entry" },
   { question: "How do I break a task into steps?", answer: "Open the saved task. At the top, type in “Add a step…” and press Add. Check each one off as you finish it.", topic: "entry" },
   { question: "How do I track repeated work, such as 25 calls?", answer: "Open the saved task, enter the number to reach and press Count. Then press “One more done” after each one.", topic: "entry" },

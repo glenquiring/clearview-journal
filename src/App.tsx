@@ -40,7 +40,7 @@ interface NavItem {
 }
 // Wide screens: every screen is listed in the left sidebar, in two groups.
 const SIDE_MAIN: NavItem[] = [
-  { view: "today", label: "Today", Icon: CalendarDays },
+  { view: "today", label: "On Deck", Icon: CalendarDays },
   { view: "journal", label: "Journal", Icon: NotebookPen },
   { view: "week", label: "Week", Icon: CalendarRange },
   { view: "tasks", label: "Tasks", Icon: CheckSquare },
@@ -57,7 +57,7 @@ const SIDE_REST: NavItem[] = [
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 // Phones: the bottom bar holds six screens and More. Search, Speak it in and the rest are under More;
-// Speak it in is also the microphone on Today.
+// Speak it in is also the microphone in On Deck.
 const NAV: NavItem[] = [...SIDE_MAIN.slice(0, 6), { view: "more", label: "More", Icon: Menu }];
 const isWide = () => window.matchMedia("(min-width: 900px)").matches;
 
@@ -102,7 +102,7 @@ function inNav(view: View): View {
 function Shell({ email }: { email: string }) {
   const ledger = useLedger();
   const [view, setView] = useState<View>("today");
-  // The day in focus, shared by Today and Week.
+  // The day in focus, shared by On Deck and Week.
   const [day, setDay] = useState(() => localDateStr());
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [expenseSheet, setExpenseSheet] = useState<ExpenseTarget | null>(null);
