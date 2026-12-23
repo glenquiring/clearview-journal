@@ -208,7 +208,7 @@ function LogForm({ day, contact, span }: { day: string; contact: boolean; span: 
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
-  const [areaId, setAreaId] = useState(ledger.areas[0]?.id ?? "");
+  const [areaId, setAreaId] = useState(ledger.defaultAreaId ?? "");
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [followUp, setFollowUp] = useState("");
@@ -501,7 +501,7 @@ interface PlanRow {
 function PlanTab({ day }: { day: string }) {
   const ledger = useLedger();
   const [date, setDate] = useState(day);
-  const [areaId, setAreaId] = useState(ledger.areas[0]?.id ?? "");
+  const [areaId, setAreaId] = useState(ledger.defaultAreaId ?? "");
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [rows, setRows] = useState<PlanRow[]>([
     { key: 1, title: "", start: "09:00", end: "10:00" },

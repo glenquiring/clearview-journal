@@ -153,7 +153,7 @@ function Shell({ email }: { email: string }) {
     if (a.type !== "help") closeHelp();
     if (a.type === "go") setView(a.view);
     else if (a.type === "add_task") {
-      const ok = await ledger.addCommitment({ kind: "task", title: a.title, area_id: ledger.areas[0]?.id ?? null, due_date: a.dueDate });
+      const ok = await ledger.addCommitment({ kind: "task", title: a.title, area_id: ledger.defaultAreaId, due_date: a.dueDate });
       if (ok) setNotice(`Added task: ${a.title}${a.dueDate ? `, due ${fmtShortDate(a.dueDate)}` : ""}.`);
     } else if (a.type === "new_entry") setSheet({ mode: "new", kind: a.kind, title: a.title });
     else if (a.type === "new_expense") setExpenseSheet({ mode: "new", mileage: a.mileage });

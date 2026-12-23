@@ -3,6 +3,7 @@
 // Supabase directly and never keep their own copy of ledger data.
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { focusedArea, hiddenFor } from "./areas";
 import { addDays, combine, localDateStr } from "./dates";
 import { ImportedEvent } from "./icsImport";
 import { blocksOf, runningBlock } from "./ledger";
@@ -118,7 +119,11 @@ interface LedgerContext extends Snapshot {
   /** True when showing the last copy saved on this device because the server could not be reached. */
   offline: boolean;
   error: string | null;
-  /** Commitments in areas that are not hidden. Views read this, not `commitments`. */
+  /** The one area being shown, or null when all are. */
+  focusAreaId: string | null;
+  /** Where a new entry goes unless told otherwise: the area being shown, else the first. */
+  defaultAreaId: string | null;
+  /** Commitments in the area being shown. Reports and Search read `commitments` and have their own area choice. */
   visible: Commitment[];
   clearError: () => void;
   reload: () => Promise<void>;
@@ -136,7 +141,8 @@ interface LedgerContext extends Snapshot {
   updateArea: (id: string, patch: Partial<Pick<Area, "name" | "color">>) => Promise<boolean>;
   deleteArea: (id: string) => Promise<boolean>;
   setTheme: (theme: ThemeName) => Promise<boolean>;
-  toggleAreaHidden: (areaId: string) => Promise<boolean>;
+  /** Shows one area, or all of them when null. */
+  showArea: (areaId: string | null) => Promise<boolean>;
   markSentToOutlook: (id: string) => Promise<boolean>;
   /** Marks many entries as sent, after a calendar file holding them was downloaded. */
   markManySentToOutlook: (ids: string[]) => Promise<boolean>;
@@ -590,9 +596,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       setData((d) => ({ ...d, settings: row }));
     };
 
+    const focusAreaId = focusedArea(data.areas, data.settings.hidden_area_ids);
     return {
       ...data,
-      visible: data.commitments.filter((c) => !c.area_id || !data.settings.hidden_area_ids.includes(c.area_id)),
+      focusAreaId,
+      defaultAreaId: focusAreaId ?? data.areas[0]?.id ?? null,
+      visible: focusAreaId === null ? data.commitments : data.commitments.filter((c) => c.area_id === focusAreaId),
       loading,
       offline,
       error,
@@ -769,9 +778,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         return run(() => saveSettings({ theme }));
       },
 
-      toggleAreaHidden: (areaId) => {
-        const hidden = data.settings.hidden_area_ids;
-        const next = hidden.includes(areaId) ? hidden.filter((x) => x !== areaId) : [...hidden, areaId];
+      showArea: (areaId) => {
+        const next = hiddenFor(data.areas, areaId);
         setData((d) => ({ ...d, settings: { ...d.settings, hidden_area_ids: next } }));
         return run(() => saveSettings({ hidden_area_ids: next }));
       },

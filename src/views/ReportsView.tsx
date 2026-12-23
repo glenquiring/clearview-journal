@@ -15,7 +15,7 @@ const PRESETS: Preset[] = ["today", "this_week", "last_week", "this_month", "las
 
 export default function ReportsView() {
   const ledger = useLedger();
-  const { visible, blocks, links, tags, areas, expenses, categories } = ledger;
+  const { commitments, blocks, links, tags, areas, expenses, categories } = ledger;
   const now = useNow(false);
   const today = localDateStr(now);
   const [preset, setPreset] = useState<Preset>("this_month");
@@ -47,17 +47,17 @@ export default function ReportsView() {
   }, [areas, tags, links]);
 
   const time = useMemo(
-    () => timeReport(visible, blocks, { from: range.from, to: range.to }, filters, lookups, now),
-    [visible, blocks, range.from, range.to, filters, lookups, now]);
+    () => timeReport(commitments, blocks, { from: range.from, to: range.to }, filters, lookups, now),
+    [commitments, blocks, range.from, range.to, filters, lookups, now]);
   // The same time, counted by subcategory instead of category.
   const subcategoryRows = useMemo(
     () =>
-      timeReport(visible, blocks, { from: range.from, to: range.to }, filters, { ...lookups, categoryNames: lookups.subcategoryNames }, now).byCategory.map((r) =>
+      timeReport(commitments, blocks, { from: range.from, to: range.to }, filters, { ...lookups, categoryNames: lookups.subcategoryNames }, now).byCategory.map((r) =>
         r.label === "No category" ? { ...r, label: "No subcategory" } : r,
       ),
-    [visible, blocks, range.from, range.to, filters, lookups, now],
+    [commitments, blocks, range.from, range.to, filters, lookups, now],
   );
-  const tasks = taskReport(visible, range, filters, lookups, today);
+  const tasks = taskReport(commitments, range, filters, lookups, today);
   const lines = expensesInRange(expenses, range, filters);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const byCategory = totalsBy(lines, (l) => (l.category_id && categoryName.get(l.category_id)) || "No category");
@@ -151,7 +151,7 @@ export default function ReportsView() {
 
       {valid && sheet && (
         <Timesheet
-          commitments={visible.filter((c) => !areaId || c.area_id === areaId)}
+          commitments={commitments.filter((c) => !areaId || c.area_id === areaId)}
           blocks={blocks}
           from={range.from}
           to={range.to}

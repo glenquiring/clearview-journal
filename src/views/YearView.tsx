@@ -3,6 +3,7 @@
 
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
+import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import { fmtClock, fmtMonthYear, localDateStr, monthKey, parseLocalDate } from "../lib/dates";
 import { planMonths, planYearOf, upcomingAppointments, YearMode } from "../lib/ledger";
@@ -62,6 +63,8 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
           </button>
         </div>
       </header>
+
+      <AreaFilter />
 
       <div className="year-tools">
         <div className="segmented two" role="group" aria-label="Year type">

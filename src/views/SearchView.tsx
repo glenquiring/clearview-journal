@@ -13,14 +13,14 @@ const KINDS: CommitmentKind[] = ["task", "appointment", "milestone", "log"];
 const LIMIT = 100;
 
 export default function SearchView({ onOpen, initialText = "" }: { onOpen: (target: SheetTarget) => void; initialText?: string }) {
-  const { visible, blocks, links, tags, areas } = useLedger();
+  const { commitments, blocks, links, tags, areas } = useLedger();
   const { meta, areaColor } = useDisplay();
   const [filters, setFilters] = useState<SearchFilters>({ text: initialText, kind: "", areaId: "", tagId: "", status: "all" });
   const set = (patch: Partial<SearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   const results = useMemo(
-    () => searchCommitments(visible, blocks, links, new Map(tags.map((t) => [t.id, t.name])), filters),
-    [visible, blocks, links, tags, filters],
+    () => searchCommitments(commitments, blocks, links, new Map(tags.map((t) => [t.id, t.name])), filters),
+    [commitments, blocks, links, tags, filters],
   );
   const active = filters.text.trim() !== "" || filters.kind !== "" || filters.areaId !== "" || filters.tagId !== "" || filters.status !== "all";
 

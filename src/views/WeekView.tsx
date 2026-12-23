@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
+import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import { addDays, fmtClock, fmtDuration, fmtMonthYear, fmtShortDate, fmtWeekday, localDateStr, weekStart } from "../lib/dates";
 import { useDisplay } from "../lib/display";
@@ -61,6 +62,8 @@ export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
           </button>
         </div>
       </header>
+
+      <AreaFilter />
 
       <div className="week-tools">
         <div className="segmented two block" role="group" aria-label="What to show">

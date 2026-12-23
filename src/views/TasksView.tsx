@@ -3,6 +3,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import TaskRow from "../components/TaskRow";
 import { localDateStr } from "../lib/dates";
@@ -49,6 +50,8 @@ export default function TasksView({ onOpen }: { onOpen: (target: SheetTarget) =>
           <Plus size={18} aria-hidden="true" /> Task
         </button>
       </header>
+
+      <AreaFilter />
 
       {(tags.length > 0 || sources.length > 0) && (
         <div className="field-row">

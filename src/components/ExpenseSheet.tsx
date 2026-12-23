@@ -44,7 +44,7 @@ export default function ExpenseSheet({ target, onClose }: { target: ExpenseTarge
   const [categoryId, setCategoryId] = useState(
     existing ? (existing.category_id ?? "") : (fresh?.prefill?.categoryId ?? (fresh?.mileage ? (mileageCategory?.id ?? "") : "")),
   );
-  const [areaId, setAreaId] = useState(existing ? (existing.area_id ?? "") : (fresh?.areaId ?? ledger.areas[0]?.id ?? ""));
+  const [areaId, setAreaId] = useState(existing ? (existing.area_id ?? "") : (fresh?.areaId ?? ledger.defaultAreaId ?? ""));
   const [commitmentId, setCommitmentId] = useState(existing?.commitment_id ?? fresh?.commitmentId ?? "");
   const [paidWith, setPaidWith] = useState<PaidWith>(existing?.paid_with ?? "own_card");
   const [status, setStatus] = useState<ExpenseStatus>(existing?.status ?? "to_submit");

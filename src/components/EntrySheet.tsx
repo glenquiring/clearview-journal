@@ -63,7 +63,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
 
   const [kind, setKind] = useState<CommitmentKind>(existing?.kind ?? (target.mode === "new" ? (target.kind ?? "task") : "task"));
   const [title, setTitle] = useState(existing?.title ?? (target.mode === "new" ? (target.title ?? "") : ""));
-  const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (pre.areaId ?? ledger.areas[0]?.id ?? ""));
+  const [areaId, setAreaId] = useState<string>(existing ? (existing.area_id ?? "") : (pre.areaId ?? ledger.defaultAreaId ?? ""));
   // A journal entry with one finished stretch of time: its date and times are edited right in the form.
   const single = existing?.kind === "log" && actual.length === 1 && actual[0].ends_at ? actual[0] : undefined;
   const shown = planned ?? single;

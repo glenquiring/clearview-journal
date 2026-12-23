@@ -152,7 +152,7 @@ export default function CaptureView({ onBack, onEntry, onExpense, initialText = 
     ledger.addCommitment({
       kind: p.kind,
       title: p.title,
-      area_id: p.areaId ?? ledger.areas[0]?.id ?? null,
+      area_id: p.areaId ?? ledger.defaultAreaId,
       person: p.person,
       location: p.location,
       due_date: p.kind === "appointment" ? null : p.day,
@@ -168,7 +168,7 @@ export default function CaptureView({ onBack, onEntry, onExpense, initialText = 
         spent_on: p.day ?? today,
         payee: p.payee,
         category_id: p.categoryId,
-        area_id: p.areaId ?? ledger.areas[0]?.id ?? null,
+        area_id: p.areaId ?? ledger.defaultAreaId,
         commitment_id: null,
         paid_with: "own_card",
         amount_cents: p.amountCents,

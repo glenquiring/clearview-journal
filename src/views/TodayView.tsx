@@ -3,6 +3,7 @@
 
 import { ChevronLeft, ChevronRight, Mic, Play, Plus, Settings as SettingsIcon, Square } from "lucide-react";
 import { FormEvent, useState } from "react";
+import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import TaskRow from "../components/TaskRow";
 import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
@@ -11,7 +12,6 @@ import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones,
 import { useNow } from "../lib/now";
 import { suggestions, todaysList } from "../lib/progress";
 import { useLedger } from "../lib/store";
-import { areaVar } from "../lib/themes";
 
 interface Props {
   day: string;
@@ -27,7 +27,7 @@ const OFFERED = 5;
 
 export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks }: Props) {
   const ledger = useLedger();
-  const { areas, blocks, settings, visible } = ledger;
+  const { blocks, visible } = ledger;
   const { meta, areaColor } = useDisplay();
   const running = runningBlock(blocks);
   const now = useNow(Boolean(running));
@@ -52,7 +52,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
     const title = quick.trim();
     if (!title || busy) return;
     setBusy(true);
-    const ok = await ledger.addCommitment({ kind: "task", title, area_id: areas[0]?.id ?? null, starred_on: isToday ? today : null });
+    const ok = await ledger.addCommitment({ kind: "task", title, area_id: ledger.defaultAreaId, starred_on: isToday ? today : null });
     if (ok) setQuick("");
     setBusy(false);
   };
@@ -82,22 +82,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         </div>
       </header>
 
-      <div className="chips" role="group" aria-label="Areas shown">
-        {areas.map((a) => {
-          const shown = !settings.hidden_area_ids.includes(a.id);
-          return (
-            <button
-              key={a.id}
-              className={shown ? "chip on" : "chip"}
-              aria-pressed={shown}
-              onClick={() => void ledger.toggleAreaHidden(a.id)}
-            >
-              <span className="dot" style={{ background: areaVar(a.color) }} aria-hidden="true" />
-              {a.name}
-            </button>
-          );
-        })}
-      </div>
+      <AreaFilter />
 
       <form className="quick" onSubmit={addQuick}>
         <label className="sr-only" htmlFor="quick-add">

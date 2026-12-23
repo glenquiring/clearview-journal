@@ -21,10 +21,10 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Moving around", items: [
         "The arrows beside the date go back or forward a day. Choosing Today in the navigation returns to today.",
-        "The area buttons under the date (Work, Personal and so on) show or hide each area's entries.",
+        "Tap an area under the date (Work, Personal and so on) to see only that area. Tap “All” to see everything. An entry with no area shows only under “All”.",
       ] },
       { heading: "Adding entries", items: [
-        "Type in “Add to today…” and press Add for a quick task in your first area. It goes straight onto today's list.",
+        "Type in “Add to today…” and press Add for a quick task in the area you are looking at, or your first area when “All” is chosen. It goes straight onto today's list.",
         "The plus button opens the full panel, where you choose Task, Appointment, Milestone or Time log.",
         "The microphone opens Speak it in, where Claude sorts what you say into entries.",
       ] },
@@ -181,7 +181,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Working the list", items: [
         "Press Task to add one. Check the box to mark it done; the play button starts a timer.",
         "Select a task to open it and set its due date, priority, area, tags and notes.",
-        "The area buttons at the top of Today also control which areas show here.",
+        "The area buttons hold across Today, Week, Tasks and the Year plan: pick one here and it is picked there. Reports and Search cover every area and have their own area choice.",
       ] },
       { heading: "Stars and stalled tasks", items: [
         "Tap the star to put a task on today's list.",
