@@ -24,6 +24,8 @@ export interface HealthDay {
   rested: number | null;
   energy: number | null;
   mood: number | null;
+  daily_steps: number | null;
+  /** Logged before steps replaced it (migration 015). Shown for those days, no longer asked for. */
   movement_minutes: number | null;
   long_sitting: boolean | null;
   food_note: string | null;
@@ -40,12 +42,12 @@ export interface HealthMeasure {
 }
 
 export const HEALTH_DAY_COLS =
-  "day,pain_liver,pain_kidneys,pain_back,sleep_hours,rested,energy,mood,movement_minutes,long_sitting,food_note,alcohol_drinks,water_glasses,note";
+  "day,pain_liver,pain_kidneys,pain_back,sleep_hours,rested,energy,mood,daily_steps,movement_minutes,long_sitting,food_note,alcohol_drinks,water_glasses,note";
 
 export function emptyDay(day: string): HealthDay {
   return {
     day, pain_liver: null, pain_kidneys: null, pain_back: null, sleep_hours: null, rested: null, energy: null, mood: null,
-    movement_minutes: null, long_sitting: null, food_note: null, alcohol_drinks: null, water_glasses: null, note: null,
+    daily_steps: null, movement_minutes: null, long_sitting: null, food_note: null, alcohol_drinks: null, water_glasses: null, note: null,
   };
 }
 
@@ -131,7 +133,8 @@ export interface WeekRow {
   daysLogged: number;
   harder: Record<PainArea, number>;
   avgSleep: number | null;
-  movementMinutes: number;
+  /** Average over the days that have a step count. */
+  avgSteps: number | null;
   drinks: number;
 }
 
@@ -155,10 +158,15 @@ export function weeklyRows(days: HealthDay[], dates: string[]): WeekRow[] {
         pain_back: logged.filter((d) => isHarder(d.pain_back)).length,
       },
       avgSleep: average(logged.map((d) => d.sleep_hours)),
-      movementMinutes: logged.reduce((sum, d) => sum + (d.movement_minutes ?? 0), 0),
+      avgSteps: average(logged.map((d) => d.daily_steps)),
       drinks: logged.reduce((sum, d) => sum + (d.alcohol_drinks ?? 0), 0),
     }))
     .sort((a, b) => (a.weekOf < b.weekOf ? 1 : -1));
+}
+
+/** "6,240", or a dash when there is none. */
+export function stepsText(steps: number | null): string {
+  return steps === null ? "—" : Math.round(steps).toLocaleString("en-US");
 }
 
 /** First and latest value of one measure, and the change between them. */

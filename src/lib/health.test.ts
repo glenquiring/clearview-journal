@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   HealthDay, HealthMeasure, average, comparisonSentence, countLevels, datesEnding, emptyDay, isBlank, measureChange,
-  numberOrNull, painStrip, recentAgainstBefore, signed, weeklyRows,
+  numberOrNull, painStrip, recentAgainstBefore, signed, stepsText, weeklyRows,
 } from "./health";
 import { addDays } from "./dates";
 
@@ -46,8 +46,8 @@ describe("the health log", () => {
 
   it("sums each week without storing anything", () => {
     const days = [
-      day("2026-12-14", { pain_back: "medium", sleep_hours: 6, movement_minutes: 20, alcohol_drinks: 1 }),
-      day("2026-12-15", { pain_back: "none", pain_liver: "large", sleep_hours: 8, movement_minutes: 40 }),
+      day("2026-12-14", { pain_back: "medium", sleep_hours: 6, daily_steps: 4000, alcohol_drinks: 1 }),
+      day("2026-12-15", { pain_back: "none", pain_liver: "large", sleep_hours: 8, daily_steps: 7001 }),
       day("2026-12-21", { pain_kidneys: "medium", sleep_hours: 7 }),
     ];
     const rows = weeklyRows(days, datesEnding("2026-12-21", 14));
@@ -57,10 +57,12 @@ describe("the health log", () => {
     expect(total((r) => r.harder.pain_back)).toBe(1);
     expect(total((r) => r.harder.pain_liver)).toBe(1);
     expect(total((r) => r.harder.pain_kidneys)).toBe(1);
-    expect(total((r) => r.movementMinutes)).toBe(60);
     expect(total((r) => r.drinks)).toBe(1);
     const withTwo = rows.find((r) => r.daysLogged === 2);
     if (withTwo) expect(withTwo.avgSleep).toBe(7);
+    if (withTwo) expect(stepsText(withTwo.avgSteps)).toBe("5,501");
+    // A day with no step count is left out of the average, not counted as zero.
+    expect(rows.find((r) => r.daysLogged === 1)?.avgSteps ?? null).toBeNull();
   });
 
   it("averages only what was entered", () => {

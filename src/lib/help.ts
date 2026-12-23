@@ -83,13 +83,13 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Check-in", items: [
         "For each of Liver, Kidneys and Back, tap the worst the pain got that day: None, Small, Medium or Large. Tap the same one again to clear it.",
-        "Add what you like of the rest: hours slept and how rested you felt, energy and mood from 1 to 5, minutes of walking or exercise, whether you sat for a long stretch, alcoholic drinks, glasses of water, and a note.",
+        "Add what you like of the rest: hours slept and how rested you felt, energy and mood from 1 to 5, your daily steps, whether you sat for a long stretch, alcoholic drinks, glasses of water, and a note.",
         "Press “Save the check-in”. There is one check-in per day; open any past day with the arrows or the date, change it, and save again.",
       ] },
       { heading: "Trends", items: [
         "Each area has a strip of squares, one per day, darker for more pain, with the count of None, Small, Medium and Large days beside it.",
         "Under each strip is a plain count: Medium or Large days in the last 14 against the 14 before. Days you did not log are left out of both.",
-        "“Week by week” lines up harder days with average sleep, movement and alcoholic drinks, so you can see what goes with a bad week.",
+        "“Week by week” lines up harder days with average sleep, average daily steps and alcoholic drinks, so you can see what goes with a bad week.",
         "“Print for my doctor” prints the strips, the weeks, the graphs, every heart recovery test and every logged day. Choose “Save as PDF” to keep or send a copy.",
         "Choose the last 30 days, 90 days or 1 year. The strips, the weeks and the check-in graphs follow that choice.",
       ] },

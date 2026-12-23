@@ -1,6 +1,6 @@
 // Path: src/views/HealthView.tsx   Change type: REPLACEMENT
 // The health log: a one-minute check-in each day (pain in three areas, sleep, energy,
-// mood, movement, food and drink), heart recovery tests from the gym, weight and waist,
+// mood, daily steps, food and drink), heart recovery tests from the gym, weight and waist,
 // and the trends and graphs to show a doctor.
 import { ChevronLeft, ChevronRight, Printer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -10,7 +10,7 @@ import { ChartPoint } from "../lib/chart";
 import {
   HEALTH_DAY_COLS, HEART_TEST_COLS, HealthDay, HealthMeasure, HeartTest, PAIN_AREAS, PAIN_LABELS, PAIN_LEVELS, PainArea, PainLevel, STOP_LABELS,
   StopStyle, average, comparableNote, comparableTests, comparisonSentence, countLevels, datesEnding, dropAt1, dropAt2, emptyDay, inTestOrder, isBlank,
-  measureChange, numberOrNull, painStrip, recentAgainstBefore, signed, testSentence, weeklyRows,
+  measureChange, numberOrNull, painStrip, recentAgainstBefore, signed, testSentence, stepsText, weeklyRows,
 } from "../lib/health";
 import { supabase } from "../lib/supabase";
 
@@ -110,7 +110,7 @@ interface Form {
   rested: string;
   energy: string;
   mood: string;
-  movement: string;
+  steps: string;
   sitting: boolean;
   food: string;
   drinks: string;
@@ -124,7 +124,7 @@ function toForm(d: HealthDay): Form {
   return {
     pain: { pain_liver: d.pain_liver, pain_kidneys: d.pain_kidneys, pain_back: d.pain_back },
     sleep: text(d.sleep_hours), rested: text(d.rested), energy: text(d.energy), mood: text(d.mood),
-    movement: text(d.movement_minutes), sitting: d.long_sitting === true, food: d.food_note ?? "",
+    steps: text(d.daily_steps), sitting: d.long_sitting === true, food: d.food_note ?? "",
     drinks: text(d.alcohol_drinks), water: text(d.water_glasses), note: d.note ?? "",
   };
 }
@@ -154,7 +154,8 @@ function CheckIn({ today, days, onSaved }: { today: string; days: HealthDay[]; o
       rested: numberOrNull(form.rested, 1, 5, true),
       energy: numberOrNull(form.energy, 1, 5, true),
       mood: numberOrNull(form.mood, 1, 5, true),
-      movement_minutes: numberOrNull(form.movement, 0, 1440, true),
+      daily_steps: numberOrNull(form.steps, 0, 200_000, true),
+      movement_minutes: saved?.movement_minutes ?? null,
       long_sitting: form.sitting,
       food_note: form.food.trim() || null,
       alcohol_drinks: numberOrNull(form.drinks, 0, 50, true),
@@ -243,8 +244,8 @@ function CheckIn({ today, days, onSaved }: { today: string; days: HealthDay[]; o
         <h2 id="move-h">Movement</h2>
         <div className="card pad field-row">
           <label className="field half">
-            <span>Minutes walking or exercising</span>
-            <input type="number" inputMode="numeric" min={0} max={1440} value={form.movement} onChange={(e) => setForm({ ...form, movement: e.target.value })} />
+            <span>Daily steps</span>
+            <input type="number" inputMode="numeric" min={0} max={200000} value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} />
           </label>
           <label className="check-row">
             <input type="checkbox" checked={form.sitting} onChange={(e) => setForm({ ...form, sitting: e.target.checked })} />
@@ -323,7 +324,7 @@ function Trends({ today, days, measures, tests }: { today: string; days: HealthD
     { title: "Rested", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.rested) },
     { title: "Energy", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.energy) },
     { title: "Mood", unit: "of 5", decimals: 0, points: dailyPoints(logged, (d) => d.mood) },
-    { title: "Movement", unit: "min", decimals: 0, points: dailyPoints(logged, (d) => d.movement_minutes) },
+    { title: "Daily steps", unit: "steps", decimals: 0, points: dailyPoints(logged, (d) => d.daily_steps) },
     { title: "Alcoholic drinks", unit: "a day", decimals: 0, points: dailyPoints(logged, (d) => d.alcohol_drinks) },
     { title: "Glasses of water", unit: "a day", decimals: 0, points: dailyPoints(logged, (d) => d.water_glasses) },
   ].filter((c) => c.points.length > 0);
@@ -409,7 +410,7 @@ function Trends({ today, days, measures, tests }: { today: string; days: HealthD
                   </th>
                 ))}
                 <th scope="col">Average sleep</th>
-                <th scope="col">Movement</th>
+                <th scope="col">Average steps</th>
                 <th scope="col">Alcoholic drinks</th>
               </tr>
             </thead>
@@ -422,7 +423,7 @@ function Trends({ today, days, measures, tests }: { today: string; days: HealthD
                     <td key={area.key}>{week.daysLogged ? week.harder[area.key] : "—"}</td>
                   ))}
                   <td>{hours(week.avgSleep)}</td>
-                  <td>{week.daysLogged ? `${week.movementMinutes} min` : "—"}</td>
+                  <td>{stepsText(week.avgSteps)}</td>
                   <td>{week.daysLogged ? week.drinks : "—"}</td>
                 </tr>
               ))}
@@ -501,7 +502,7 @@ function Trends({ today, days, measures, tests }: { today: string; days: HealthD
                 <th scope="col">Sleep</th>
                 <th scope="col">Energy</th>
                 <th scope="col">Mood</th>
-                <th scope="col">Movement</th>
+                <th scope="col">Steps</th>
                 <th scope="col">Drinks</th>
                 <th scope="col">Water</th>
                 <th scope="col">Notes</th>
@@ -518,7 +519,7 @@ function Trends({ today, days, measures, tests }: { today: string; days: HealthD
                   <td>{d.energy ?? "—"}</td>
                   <td>{d.mood ?? "—"}</td>
                   <td>
-                    {d.movement_minutes === null ? "—" : `${d.movement_minutes} min`}
+                    {d.daily_steps === null && d.movement_minutes !== null ? `${d.movement_minutes} min moving` : stepsText(d.daily_steps)}
                     {d.long_sitting ? " · long sitting" : ""}
                   </td>
                   <td>{d.alcohol_drinks ?? "—"}</td>

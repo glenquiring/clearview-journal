@@ -306,6 +306,10 @@ Setting it up:
 - [ ] The next day, an unfinished task says "Carried over"
 - [ ] Settings: download a backup
 
+## Daily steps (added December 23, 2026)
+
+- The health check-in asks for daily steps instead of minutes of movement. Run `supabase/migrations/015_daily_steps.sql` **before** deploying the code. Minutes logged earlier are kept.
+
 ## Due today and booked time (added December 23, 2026)
 
 - The Today screen is now called On Deck; the list on it is still today's list.

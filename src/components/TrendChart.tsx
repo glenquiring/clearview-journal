@@ -21,7 +21,7 @@ export default function TrendChart({ title, unit, points, decimals = 0, note }: 
   const [active, setActive] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const layout = useMemo(() => layoutChart(points), [points]);
-  const show = (value: number) => `${value.toFixed(decimals)} ${unit}`;
+  const show = (value: number) => `${value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${unit}`;
   const last = points[points.length - 1];
 
   if (points.length === 0) return null;
