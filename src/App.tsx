@@ -8,6 +8,7 @@ import { backupFileName, downloadJson, exportBackup } from "./lib/backup";
 import { Command, matchCommands } from "./lib/commands";
 import { term } from "./lib/glossary";
 import { HelpKey } from "./lib/help";
+import { ScreenPart, Tip } from "./lib/tips";
 import { runningBlock } from "./lib/ledger";
 import { fmtShortDate } from "./lib/dates";
 import EntrySheet, { SheetTarget } from "./components/EntrySheet";
@@ -105,6 +106,10 @@ function inNav(view: View): View {
 function Shell({ email }: { email: string }) {
   const ledger = useLedger();
   const [view, setView] = useState<View>("today");
+  // The tab a program tip asked for. A screen reads it as it opens; then it is cleared,
+  // so the same screen opens in its usual way next time.
+  const [part, setPart] = useState<ScreenPart | undefined>();
+  useEffect(() => setPart(undefined), [view]);
   // The day in focus, shared by Today and Week.
   const [day, setDay] = useState(() => localDateStr());
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
@@ -194,6 +199,12 @@ function Shell({ email }: { email: string }) {
     setHelpOpen(true);
   };
 
+  // "Take me there" on a program tip.
+  const visit = (place: NonNullable<Tip["open"]>) => {
+    setPart(place.part);
+    setView(place.view);
+  };
+
   const go = (target: View) => {
     if (target === "today" && view === "today") setDay(localDateStr());
     setView(target);
@@ -240,10 +251,11 @@ function Shell({ email }: { email: string }) {
       </nav>
       <div className="screen">
         {view === "today" && (
-          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} onAllTasks={() => setView("tasks")} onLearn={learn} />
+          <TodayView day={day} setDay={setDay} onOpen={setSheet} onSettings={() => setView("settings")} onSpeak={() => setView("capture")} onAllTasks={() => setView("tasks")} onLearn={learn} onVisit={visit} />
         )}
         {view === "week" && (
           <WeekView
+            startOn={part === "upcoming" ? "upcoming" : "week"}
             day={day}
             setDay={setDay}
             onOpen={setSheet}
@@ -256,7 +268,7 @@ function Shell({ email }: { email: string }) {
         {view === "year" && <YearView onOpen={setSheet} />}
         {view === "tasks" && <TasksView onOpen={setSheet} />}
         {view === "expenses" && <ExpensesView onOpen={setExpenseSheet} />}
-        {view === "journal" && <JournalView day={day} setDay={setDay} onOpen={setSheet} />}
+        {view === "journal" && <JournalView day={day} setDay={setDay} onOpen={setSheet} startOn={part === "upcoming" ? undefined : part} />}
         {view === "health" && <HealthView onBack={back} />}
         {view === "reference" && <ReferenceView onBack={back} />}
         {view === "more" && <MoreView onGo={setView} />}

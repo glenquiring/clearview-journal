@@ -22,10 +22,10 @@ const TABS: { tab: Tab; label: string }[] = [
 ];
 const QUICK_MINUTES = [15, 30, 45, 60, 90];
 
-export default function JournalView({ day, setDay, onOpen }: { day: string; setDay: (day: string) => void; onOpen: (target: SheetTarget) => void }) {
+export default function JournalView({ day, setDay, onOpen, startOn = "day" }: { day: string; setDay: (day: string) => void; onOpen: (target: SheetTarget) => void; startOn?: Tab }) {
   const ledger = useLedger();
   const today = localDateStr();
-  const [tab, setTab] = useState<Tab>("day");
+  const [tab, setTab] = useState<Tab>(startOn);
 
   const categoryNames = useMemo(() => {
     const category = new Map(ledger.tags.filter((t) => t.kind === "category").map((t) => [t.id, t.name]));

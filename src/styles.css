@@ -708,6 +708,6 @@ h2 + .ask { margin: -4px 0 8px; }
 .tips-body { padding: 10px 14px 4px; }
 .tips-title { display: block; margin-top: 2px; }
 .tips-body p { margin: 2px 0 0; line-height: 1.45; }
-.tips-actions { display: flex; gap: 20px; }
+.tips-actions { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .tips-actions .link-row { width: auto; color: var(--accent); cursor: pointer; }
 @media print { .tips { display: none; } }

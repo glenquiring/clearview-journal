@@ -5,7 +5,7 @@
 import { ChevronDown, ChevronRight, Lightbulb } from "lucide-react";
 import { useEffect, useState } from "react";
 import { HelpKey } from "../lib/help";
-import { msToNextTip, tipIndex, TIPS } from "../lib/tips";
+import { msToNextTip, Tip, tipIndex, TIPS } from "../lib/tips";
 
 const HIDE_KEY = "cj-tips-closed";
 const readClosed = () => {
@@ -16,7 +16,12 @@ const readClosed = () => {
   }
 };
 
-export default function QuickTips({ onLearn }: { onLearn: (ask: { topic: HelpKey; word?: string }) => void }) {
+interface Props {
+  onLearn: (ask: { topic: HelpKey; word?: string }) => void;
+  onVisit: (place: NonNullable<Tip["open"]>) => void;
+}
+
+export default function QuickTips({ onLearn, onVisit }: Props) {
   const [closed, setClosed] = useState(readClosed);
   const [now, setNow] = useState(() => new Date());
   const [ahead, setAhead] = useState(0);
@@ -47,6 +52,7 @@ export default function QuickTips({ onLearn }: { onLearn: (ask: { topic: HelpKey
   };
 
   const tip = TIPS[tipIndex(now, ahead)];
+  const place = tip.open;
   return (
     <section className="tips" aria-labelledby="tips-h">
       <h2 id="tips-h">
@@ -61,6 +67,11 @@ export default function QuickTips({ onLearn }: { onLearn: (ask: { topic: HelpKey
           <strong className="tips-title">{tip.title}</strong>
           <p>{tip.text}</p>
           <div className="tips-actions">
+            {place && (
+              <button className="link-row" onClick={() => onVisit(place)}>
+                Take me there
+              </button>
+            )}
             <button className="link-row" onClick={() => onLearn(tip.word ? { topic: "glossary", word: tip.word } : { topic: tip.topic ?? "today" })}>
               Learn more
             </button>

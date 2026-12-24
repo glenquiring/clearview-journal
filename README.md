@@ -348,3 +348,9 @@ someone who opens the journal at the same hour each day will never see some of t
 
 - `supabase/migrations/016_area_asks.sql` (NEW) adds `areas.asks_purpose`, on by default. Run it **before** deploying the code.
 - Settings, Areas: untick "Ask for purpose and activity" and that area's forms leave out purpose, part of my job and activity. The rule is `asksPurpose` in `src/lib/labels.ts`. Labels already saved on an entry stay, and still show when it is opened.
+
+## Tips that point to features (added December 23, 2026)
+
+37 program tips, twelve of them for features that are easy to miss, such as Upcoming on Week. A tip with `open` in `src/lib/tips.ts` gets a "Take me there" button. No migration.
+
+**When you add a feature, add a tip for it.** Keep the total sharing no factor with 12 (37, 41, 43...); a test checks this.

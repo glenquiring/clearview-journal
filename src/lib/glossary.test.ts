@@ -49,6 +49,11 @@ describe("program tips", () => {
       if (tip.word) expect(term(tip.word), tip.word).toBeDefined();
       else expect(HELP[tip.topic!], tip.title).toBeDefined();
     }
+    expect(new Set(TIPS.map((t) => t.title)).size).toBe(TIPS.length);
+  });
+  it("points to the screens that are easy to miss", () => {
+    const places = TIPS.flatMap((t) => (t.open ? [`${t.open.view}/${t.open.part ?? ""}`] : []));
+    for (const place of ["week/upcoming", "journal/plan", "journal/contacts", "import/", "search/", "reference/"]) expect(places).toContain(place);
   });
   it("holds for two hours, then changes on the even hour", () => {
     const at = (h: number, m = 0) => new Date(2026, 11, 23, h, m);

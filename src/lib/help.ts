@@ -54,7 +54,8 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "A repeating task shows only when it is due, plus the next one coming.",
       ] },
       { heading: "Quick Tips", items: [
-        "One program tip at a time. It changes every two hours: some explain a word, the rest suggest a habit.",
+        "One program tip at a time. It changes every two hours: some explain a word, some suggest a habit, and some point to a feature that is easy to miss.",
+        "“Take me there” opens the screen the tip is about.",
         "“Learn more” opens the help behind the tip, and “Next tip” shows another. Tap the Quick Tips heading to close the section or open it again.",
       ] },
       { heading: "Next milestone", items: ["The dashed card shows the next milestone on your year plan and how many days away it is."] },

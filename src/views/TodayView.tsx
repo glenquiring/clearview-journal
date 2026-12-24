@@ -14,6 +14,7 @@ import { useNow } from "../lib/now";
 import { suggestions, todaysList } from "../lib/progress";
 import { HelpKey } from "../lib/help";
 import { useLedger } from "../lib/store";
+import { Tip } from "../lib/tips";
 
 interface Props {
   day: string;
@@ -23,12 +24,13 @@ interface Props {
   onSpeak: () => void;
   onAllTasks: () => void;
   onLearn: (ask: { topic: HelpKey; word?: string }) => void;
+  onVisit: (place: NonNullable<Tip["open"]>) => void;
 }
 
 /** How many open tasks are offered under today's list. The rest are on the Tasks screen. */
 const OFFERED = 5;
 
-export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks, onLearn }: Props) {
+export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, onAllTasks, onLearn, onVisit }: Props) {
   const ledger = useLedger();
   const { blocks, visible } = ledger;
   const { meta, areaColor } = useDisplay();
@@ -135,7 +137,7 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         </section>
       )}
 
-      {isToday && <QuickTips onLearn={onLearn} />}
+      {isToday && <QuickTips onLearn={onLearn} onVisit={onVisit} />}
 
       <div className="columns">
         <section aria-labelledby="agenda-h">

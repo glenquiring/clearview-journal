@@ -17,13 +17,15 @@ interface Props {
   setDay: (day: string) => void;
   onPickDay: (day: string) => void;
   onOpen: (target: SheetTarget) => void;
+  /** Which list to open on; seven days unless a tip points at Upcoming. */
+  startOn?: Mode;
 }
 
 type Mode = "week" | "upcoming";
 
-export default function WeekView({ day, setDay, onPickDay, onOpen }: Props) {
+export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "week" }: Props) {
   const { visible, blocks } = useLedger();
-  const [mode, setMode] = useState<Mode>("week");
+  const [mode, setMode] = useState<Mode>(startOn);
   const { areaColor } = useDisplay();
   const now = useNow(Boolean(runningBlock(blocks)));
   const today = localDateStr(now);
