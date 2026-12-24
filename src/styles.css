@@ -711,3 +711,15 @@ h2 + .ask { margin: -4px 0 8px; }
 .tips-actions { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .tips-actions .link-row { width: auto; color: var(--accent); cursor: pointer; }
 @media print { .tips { display: none; } }
+
+/* Federal holidays: information, not entries, so they look unlike anything you can press. */
+.holiday { margin: 0; min-height: 36px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); background: var(--accent-soft); color: var(--ink); font-size: 14px; font-weight: 600; }
+.holiday-line { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: var(--on-band); }
+
+/* On a phone, a long day name ("Wednesday") must not push the settings button off the edge. */
+@media (max-width: 520px) {
+  .day-head > div:first-child { min-width: 0; }
+  .day-head h1 { font-size: 24px; overflow-wrap: anywhere; }
+  .day-nav { gap: 0; }
+  .day-nav .btn.small { padding: 0 10px; }
+}

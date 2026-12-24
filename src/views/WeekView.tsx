@@ -9,6 +9,7 @@ import { SheetTarget } from "../components/EntrySheet";
 import { addDays, fmtClock, fmtDuration, fmtMonthYear, fmtShortDate, fmtWeekday, localDateStr, weekStart } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { buildAgenda, dueOn, minutesOnDay, runningBlock, byMonth, howFarOff, upcomingItems } from "../lib/ledger";
+import { holidayLabel, holidaysOn } from "../lib/holidays";
 import { useNow } from "../lib/now";
 import { useLedger } from "../lib/store";
 
@@ -147,6 +148,11 @@ export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "we
                   {dayPlanned + dayActual > 0 ? `${fmtDuration(dayPlanned)} planned · ${fmtDuration(dayActual)} actual` : ""}
                 </span>
               </button>
+              {holidaysOn(d).map((h) => (
+                <p key={h.name} className="holiday">
+                  {holidayLabel(h)}
+                </p>
+              ))}
               {due.map((c) => (
                 <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>
                   <span className="week-time">

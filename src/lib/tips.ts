@@ -26,7 +26,7 @@ export const TIPS: Tip[] = [
   { title: "Overdue has three answers", text: "Do it, give it a new date, or drop it. Leaving it red is the only choice that teaches you nothing.", word: "Overdue" },
   { title: "Send a month to Outlook at once", text: "The Outlook screen puts many entries into one calendar file. It marks what was sent, so nothing goes twice.", topic: "import", open: { view: "import" } },
   { title: "Say it out loud", text: "On Speak it in, say several things at once: a meeting, a task, an expense. Claude sorts them, and nothing is saved until you agree.", topic: "capture", open: { view: "capture" } },
-  { title: "See the whole year first", text: "Put board meetings, appeals, events and report deadlines on the Year plan. Everything else gets planned around them.", word: "Milestone", open: { view: "year" } },
+  { title: "See the whole year first", text: "Put board meetings, appeals, events and report deadlines on the Year plan. Federal holidays are already there.", word: "Milestone", open: { view: "year" } },
   { title: "Search by a person's name", text: "Search finds every visit, task and note that mentions them, on one screen.", topic: "search", open: { view: "search" } },
   { title: "Fill the gaps", text: "Time and contacts marks stretches you didn't log. Fill them in the same day, while you still know what happened.", word: "Unlogged", open: { view: "journal" } },
   { title: "Count the repeated work", text: "Twenty-five thank-you calls is one task with a number to reach. Press “One more done” after each call.", word: "Number to reach" },

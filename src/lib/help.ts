@@ -165,6 +165,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Reading the week", items: [
         "Each day lists its appointments by time, then the tasks due and milestones that fall on it.",
         "Today is outlined. Each day shows its planned hours.",
+        "Federal holidays appear by themselves at the top of their day.",
       ] },
       { heading: "Moving around", items: [
         "The arrows move a week at a time. “Go to a date” jumps straight to the week holding any date, however far off.",
@@ -304,6 +305,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "What shows here", items: [
         "Milestones, tasks marked Hard deadline, and appointments, each in its month.",
+        "Federal holidays, filled in for every year. When one falls on a weekend, the weekday off is shown too, marked “day off”.",
         "An appointment that repeats shows once, at its next date.",
         "Switch between the fiscal year (July to June) and the calendar year. Your choice is remembered on this device.",
         "The arrows move a year at a time. The current month is outlined.",
@@ -490,6 +492,7 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I let Claude add or edit tasks, or mark them done?", answer: "Settings, Connected apps, tick “Allow adding, editing and completing tasks” beside Claude. It is off until you tick it, and it never allows deleting.", topic: "settings" },
   { question: "How do I see appointments months from now?", answer: "Week, then “Upcoming”: every appointment, milestone and dated task ahead, soonest first, by month. Or use “Go to a date” on Week, or open Year plan.", topic: "week" },
   { question: "Why does the form say my date has already passed?", answer: "The date you chose for an appointment or milestone is before today, which usually means the year is wrong. Press the button beside the message to move it to the next time that day comes round, or leave it if you meant it.", topic: "entry" },
+  { question: "Where are the federal holidays?", answer: "They fill themselves in on Today, Week and the Year plan, for every year. They are not entries, so they are not in Upcoming, are never sent to Outlook and do not need deleting.", topic: "year" },
   { question: "How do I jump to a date far in the future?", answer: "Week, “Go to a date”. Pick the date and the week holding it opens.", topic: "week" },
   { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },
   { question: "How do I make a timesheet for my director?", answer: "Reports, choose the dates and the Work area, choose the Timesheet layout, then Print. It shows hours by purpose and counts of calls and visits, with no names.", topic: "reports" },

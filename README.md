@@ -354,3 +354,7 @@ someone who opens the journal at the same hour each day will never see some of t
 37 program tips, twelve of them for features that are easy to miss, such as Upcoming on Week. A tip with `open` in `src/lib/tips.ts` gets a "Take me there" button. No migration.
 
 **When you add a feature, add a tip for it.** Keep the total sharing no factor with 12 (37, 41, 43...); a test checks this.
+
+## Federal holidays (added December 23, 2026)
+
+`src/lib/holidays.ts` works out the eleven federal holidays for any year from the rules in 5 U.S.C. 6103, with the weekday off when one falls on a weekend. Shown on Today, Week and the Year plan. Nothing is stored, so there is no migration. Tests compare 2026 and 2027 with OPM's list. A holiday added or changed by Congress needs an edit to that file.

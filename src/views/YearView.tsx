@@ -6,6 +6,7 @@ import { useState } from "react";
 import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import { fmtClock, fmtMonthYear, localDateStr, monthKey, parseLocalDate } from "../lib/dates";
+import { holidayLabel, holidaysIn } from "../lib/holidays";
 import { planMonths, planYearOf, upcomingAppointments, YearMode } from "../lib/ledger";
 import { useLedger } from "../lib/store";
 
@@ -87,11 +88,18 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
             .filter((c) => (c.due_date as string).startsWith(key))
             .sort((a, b) => (a.due_date as string).localeCompare(b.due_date as string));
           const appts = appointments.filter((row) => row.day.startsWith(key));
+          const holidays = holidaysIn(y).filter((h) => h.day.startsWith(key));
           const isCurrent = today.startsWith(key);
           return (
             <section key={key} className={isCurrent ? "month is-today" : "month"} aria-label={fmtMonthYear(y, month)}>
               <h2>{fmtMonthYear(y, month)}</h2>
-              {items.length === 0 && appts.length === 0 && <p className="week-empty">Nothing dated</p>}
+              {items.length === 0 && appts.length === 0 && holidays.length === 0 && <p className="week-empty">Nothing dated</p>}
+              {holidays.map((h) => (
+                <p key={h.day + h.name} className="holiday">
+                  <span className="week-time">{parseLocalDate(h.day).getDate()}</span>
+                  {holidayLabel(h)}
+                </p>
+              ))}
               {items.map((c) => (
                 <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>
                   <span className="week-time">{parseLocalDate(c.due_date as string).getDate()}</span>

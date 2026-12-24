@@ -13,6 +13,7 @@ import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones,
 import { useNow } from "../lib/now";
 import { suggestions, todaysList } from "../lib/progress";
 import { HelpKey } from "../lib/help";
+import { holidayLabel, holidaysOn } from "../lib/holidays";
 import { useLedger } from "../lib/store";
 import { Tip } from "../lib/tips";
 
@@ -68,6 +69,11 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         <div>
           <div className="eyebrow">{fmtLongDate(day)}</div>
           <h1>{heading}</h1>
+          {holidaysOn(day).map((h) => (
+            <p key={h.name} className="holiday-line">
+              {holidayLabel(h)}
+            </p>
+          ))}
           {isToday && <p className="ask">What will I get done today?</p>}
         </div>
         <div className="day-nav">
