@@ -8,8 +8,8 @@ import AreaFilter from "../components/AreaFilter";
 import { SheetTarget } from "../components/EntrySheet";
 import { addDays, fmtClock, fmtDuration, fmtMonthYear, fmtShortDate, fmtWeekday, localDateStr, weekStart } from "../lib/dates";
 import { useDisplay } from "../lib/display";
-import { buildAgenda, dueOn, minutesOnDay, runningBlock, byMonth, howFarOff, upcomingItems } from "../lib/ledger";
-import { holidayLabel, holidaysOn } from "../lib/holidays";
+import { allDayOn, buildAgenda, dueOn, minutesOnDay, runningBlock, byMonth, howFarOff, upcomingItems } from "../lib/ledger";
+import { holidayLabel, holidaysAhead, holidaysOn } from "../lib/holidays";
 import { useNow } from "../lib/now";
 import { useLedger } from "../lib/store";
 
@@ -38,7 +38,12 @@ export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "we
   const actual = days.reduce((sum, d) => sum + minutesOnDay(shownBlocks, d, "actual", now), 0);
   const isThisWeek = start === weekStart(today);
   const upcoming = upcomingItems(visible, blocks, today);
-  const months = byMonth(upcoming);
+  // Holidays sit in the same list, first on their day. The number on the button counts only your own entries.
+  const ahead = [
+    ...holidaysAhead(today).map((h) => ({ day: h.day, holiday: h, item: null })),
+    ...upcoming.map((item) => ({ day: item.day, holiday: null, item })),
+  ].sort((a, b) => a.day.localeCompare(b.day));
+  const months = byMonth(ahead);
 
   return (
     <div className="today">
@@ -88,19 +93,31 @@ export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "we
       {mode === "upcoming" && (
         <section aria-labelledby="upcoming-h" className="upcoming">
           <h2 id="upcoming-h">Everything dated ahead</h2>
-          {upcoming.length === 0 ? (
-            <div className="card pad muted">Nothing dated ahead. Use + to add an appointment, or give a task a due date.</div>
-          ) : (
-            months.map((group) => (
+          {upcoming.length === 0 && (
+            <div className="card pad muted">Nothing of your own dated ahead. Use + to add an appointment, or give a task a due date.</div>
+          )}
+          {months.map((group) => (
               <div key={group.key} className="month upcoming-month">
                 <h3>{fmtMonthYear(Number(group.key.slice(0, 4)), Number(group.key.slice(5, 7)) - 1)}</h3>
-                {group.rows.map((row) => (
+                {group.rows.map(({ holiday, item: row }) => !row ? (
+                  <div key={holiday.day + holiday.name} className="upcoming-row holiday-row">
+                    <span className="week-item">
+                      <span className="upcoming-when">
+                        <strong>{fmtWeekday(holiday.day)}</strong>
+                        <span>All day · {howFarOff(holiday.day, today)}</span>
+                      </span>
+                      <span className="bar" aria-hidden="true" />
+                      <span className="week-title">{holidayLabel(holiday)}</span>
+                      <span className="pill">Holiday</span>
+                    </span>
+                  </div>
+                ) : (
                   <div key={`${row.what}-${row.commitment.id}-${row.startsAt ?? ""}`} className="upcoming-row">
                     <button className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
                       <span className="upcoming-when">
                         <strong>{fmtWeekday(row.day)}</strong>
                         <span>
-                          {row.startsAt ? `${fmtClock(row.startsAt)} · ` : ""}
+                          {row.startsAt ? `${fmtClock(row.startsAt)} · ` : row.what === "appointment" ? "All day · " : ""}
                           {howFarOff(row.day, today)}
                         </span>
                       </span>
@@ -127,16 +144,16 @@ export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "we
                   </div>
                 ))}
               </div>
-            ))
-          )}
-          <p className="muted small">Appointments, milestones, open tasks with a due date, and time booked for a task. Anything that repeats is listed once, at its next date.</p>
+            ))}
+          <p className="muted small">Appointments, federal holidays, milestones, open tasks with a due date, and time booked for a task. Anything that repeats is listed once, at its next date. The number above counts your own entries, not holidays.</p>
         </section>
       )}
 
       {mode === "week" && (
       <div className="week-grid">
         {days.map((d) => {
-          const agenda = buildAgenda(visible, blocks, d, now);
+          const allDay = allDayOn(visible, blocks, d);
+          const agenda = buildAgenda(visible, blocks, d, now).filter((r) => !allDay.includes(r.commitment));
           const due = dueOn(visible, d).filter((c) => !agenda.some((r) => r.commitment.id === c.id));
           const dayPlanned = minutesOnDay(shownBlocks, d, "planned", now);
           const dayActual = minutesOnDay(shownBlocks, d, "actual", now);
@@ -149,9 +166,19 @@ export default function WeekView({ day, setDay, onPickDay, onOpen, startOn = "we
                 </span>
               </button>
               {holidaysOn(d).map((h) => (
-                <p key={h.name} className="holiday">
-                  {holidayLabel(h)}
-                </p>
+                <div key={h.name} className="week-item holiday-row">
+                  <span className="week-time">All day</span>
+                  <span className="bar" aria-hidden="true" />
+                  <span className="week-title">{holidayLabel(h)}</span>
+                </div>
+              ))}
+              {allDay.map((c) => (
+                <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>
+                  <span className="week-time">All day</span>
+                  <span className="bar" style={{ background: areaColor(c) }} aria-hidden="true" />
+                  <span className="week-title">{c.title}</span>
+                  {c.done && <span className="pill done">Done</span>}
+                </button>
               ))}
               {due.map((c) => (
                 <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>

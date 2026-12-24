@@ -357,4 +357,10 @@ someone who opens the journal at the same hour each day will never see some of t
 
 ## Federal holidays (added December 23, 2026)
 
-`src/lib/holidays.ts` works out the eleven federal holidays for any year from the rules in 5 U.S.C. 6103, with the weekday off when one falls on a weekend. Shown on Today, Week and the Year plan. Nothing is stored, so there is no migration. Tests compare 2026 and 2027 with OPM's list. A holiday added or changed by Congress needs an edit to that file.
+`src/lib/holidays.ts` works out the eleven federal holidays for any year from the rules in 5 U.S.C. 6103, with the weekday off when one falls on a weekend. Shown among the appointments as all-day items: the Schedule on Today, Week, Upcoming (to the end of next calendar year) and the Year plan. Nothing is stored. Tests compare 2026 and 2027 with OPM's list. A holiday added or changed by Congress needs an edit to that file.
+
+## All-day appointments (added December 23, 2026)
+
+- [ ] Run `supabase/migrations/018_all_day.sql` before deploying. It lets a repeating appointment have no times.
+- An all-day appointment is an appointment with a date (`due_date`) and no planned time block. It adds nothing to planned hours, and marking it done records no time.
+- "All day" in the entry form switches either way. Going from timed to all-day removes the planned time; recorded time stays.

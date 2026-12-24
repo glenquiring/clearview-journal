@@ -9,7 +9,7 @@ import QuickTips from "../components/QuickTips";
 import TaskRow from "../components/TaskRow";
 import { addDays, dayDiff, fmtClock, fmtDuration, fmtElapsed, fmtLongDate, fmtShortDate, localDateStr } from "../lib/dates";
 import { useDisplay } from "../lib/display";
-import { blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones, withoutFutureRepeats } from "../lib/ledger";
+import { allDayOn, blockMinutes, buildAgenda, openTasks, runningBlock, upcomingMilestones, withoutFutureRepeats } from "../lib/ledger";
 import { useNow } from "../lib/now";
 import { suggestions, todaysList } from "../lib/progress";
 import { HelpKey } from "../lib/help";
@@ -41,7 +41,10 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
   const [quick, setQuick] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const agenda = buildAgenda(visible, blocks, day, now);
+  const allDay = allDayOn(visible, blocks, day);
+  const holidays = holidaysOn(day);
+  // An all-day appointment keeps its place at the top, even once time is recorded on it.
+  const agenda = buildAgenda(visible, blocks, day, now).filter((row) => !allDay.includes(row.commitment));
   const tasks = openTasks(withoutFutureRepeats(visible, today));
   // The list belongs to today. Other days keep the plain list of open tasks.
   const isToday = day === today;
@@ -69,11 +72,6 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
         <div>
           <div className="eyebrow">{fmtLongDate(day)}</div>
           <h1>{heading}</h1>
-          {holidaysOn(day).map((h) => (
-            <p key={h.name} className="holiday-line">
-              {holidayLabel(h)}
-            </p>
-          ))}
           {isToday && <p className="ask">What will I get done today?</p>}
         </div>
         <div className="day-nav">
@@ -148,10 +146,35 @@ export default function TodayView({ day, setDay, onOpen, onSettings, onSpeak, on
       <div className="columns">
         <section aria-labelledby="agenda-h">
           <h2 id="agenda-h">Schedule</h2>
-          {agenda.length === 0 ? (
+          {agenda.length + allDay.length + holidays.length === 0 ? (
             <p className="empty">Nothing scheduled. Use + to add an appointment, or open a task and book time for it.</p>
           ) : (
             <ul className="list">
+              {holidays.map((h) => (
+                <li key={h.name} className="row holiday-row">
+                  <span className="row-main">
+                    <span className="row-time">All day</span>
+                    <span className="bar" aria-hidden="true" />
+                    <span className="row-text">
+                      <span className="row-title">{holidayLabel(h)}</span>
+                      <span className="row-meta">Federal holiday</span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+              {allDay.map((c) => (
+                <li key={c.id} className="row">
+                  <button className="row-main" onClick={() => onOpen({ mode: "edit", id: c.id })}>
+                    <span className="row-time">All day</span>
+                    <span className="bar" style={{ background: areaColor(c) }} aria-hidden="true" />
+                    <span className="row-text">
+                      <span className="row-title">{c.title}</span>
+                      <span className="row-meta">{meta(c)}</span>
+                    </span>
+                  </button>
+                  {c.done && <span className="pill done">Done</span>}
+                </li>
+              ))}
               {agenda.map((row) => {
                 const c = row.commitment;
                 const extra =

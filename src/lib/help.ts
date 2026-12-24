@@ -60,7 +60,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       ] },
       { heading: "Next milestone", items: ["The dashed card shows the next milestone on your year plan and how many days away it is."] },
     ],
-    tip: "Completing an appointment records its planned time as the time spent, unless you already recorded time on it. You can adjust it afterward.",
+    tip: "Completing an appointment records its planned time as the time spent, unless you already recorded time on it. You can adjust it afterward. An all-day appointment has no planned hours, so add any time you want counted.",
   },
   journal: {
     title: "Time and contacts",
@@ -165,7 +165,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
       { heading: "Reading the week", items: [
         "Each day lists its appointments by time, then the tasks due and milestones that fall on it.",
         "Today is outlined. Each day shows its planned hours.",
-        "Federal holidays appear by themselves at the top of their day.",
+        "Federal holidays and all-day appointments come first on their day.",
       ] },
       { heading: "Moving around", items: [
         "The arrows move a week at a time. “Go to a date” jumps straight to the week holding any date, however far off.",
@@ -173,7 +173,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
         "Select any entry to open it.",
       ] },
       { heading: "Upcoming: everything dated ahead", items: [
-        "Press “Upcoming” to list every appointment, milestone, booked time and open task with a due date from today on, soonest first, under a heading for each month. The number on the button is how many there are.",
+        "Press “Upcoming” to list every appointment, federal holiday, milestone, booked time and open task with a due date from today on, soonest first, under a heading for each month. The number on the button counts your own entries, not the holidays.",
         "Each line shows the day, the time if it has one, and how far off it is. Select it to open the entry, or press “Week” to see that week.",
         "Anything that repeats is listed once, at its next date, so a weekly meeting does not crowd out the appointment six months away.",
         "If something you scheduled is missing, check its year. An appointment saved with a date that has passed does not appear here.",
@@ -381,7 +381,7 @@ export const HELP: Record<HelpKey, HelpTopic> = {
     sections: [
       { heading: "Four kinds", items: [
         "Task: something to do, with an optional due date and priority.",
-        "Appointment: a meeting with a start and end time, a person and a place.",
+        "Appointment: a meeting with a start and end time, a person and a place. Check “All day” for a conference, a trip or a day off; it then has a date and no times.",
         "Milestone: a dated event or deadline with no time of day.",
         "Time log: time already spent, recorded after the fact.",
       ] },
@@ -492,7 +492,8 @@ export const HOW_TO: { question: string; answer: string; topic: HelpKey }[] = [
   { question: "How do I let Claude add or edit tasks, or mark them done?", answer: "Settings, Connected apps, tick “Allow adding, editing and completing tasks” beside Claude. It is off until you tick it, and it never allows deleting.", topic: "settings" },
   { question: "How do I see appointments months from now?", answer: "Week, then “Upcoming”: every appointment, milestone and dated task ahead, soonest first, by month. Or use “Go to a date” on Week, or open Year plan.", topic: "week" },
   { question: "Why does the form say my date has already passed?", answer: "The date you chose for an appointment or milestone is before today, which usually means the year is wrong. Press the button beside the message to move it to the next time that day comes round, or leave it if you meant it.", topic: "entry" },
-  { question: "Where are the federal holidays?", answer: "They fill themselves in on Today, Week and the Year plan, for every year. They are not entries, so they are not in Upcoming, are never sent to Outlook and do not need deleting.", topic: "year" },
+  { question: "How do I make an all-day appointment?", answer: "Press +, choose Appointment, pick the date and check “All day”. It can repeat, and it goes to Outlook as an all-day event. It adds nothing to your planned hours.", topic: "entry" },
+  { question: "Where are the federal holidays?", answer: "Among your appointments, as all-day items: in the Schedule on Today, on Week and its Upcoming list, and on the Year plan. They fill themselves in for every year. They are not entries, so they can't be opened, are never sent to Outlook and do not need deleting.", topic: "year" },
   { question: "How do I jump to a date far in the future?", answer: "Week, “Go to a date”. Pick the date and the week holding it opens.", topic: "week" },
   { question: "How do I back up my journal?", answer: "Settings, Your data, “Download a backup”.", topic: "settings" },
   { question: "How do I make a timesheet for my director?", answer: "Reports, choose the dates and the Work area, choose the Timesheet layout, then Print. It shows hours by purpose and counts of calls and visits, with no names.", topic: "reports" },

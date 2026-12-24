@@ -6,7 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { combine, fmtClock, fmtDuration, fmtLongDate, fmtShortDate, isoToLocalDate, isoToTimeInput, localDateStr, sameDayAhead } from "../lib/dates";
 import { fmtMoney, sumCents } from "../lib/expenses";
 import { asksPurpose, labelsForArea } from "../lib/labels";
-import { blockMinutes, blocksOf, nextPlanned, sumMinutes } from "../lib/ledger";
+import { blockMinutes, blocksOf, nextPlanned, sumMinutes, isAllDay } from "../lib/ledger";
 import { icsFileName, toIcs, toOutlookEvent, toOutlookWebUrl, toPlainText } from "../lib/outlook";
 import { REPEAT_CHOICES, repeatLabel } from "../lib/repeats";
 import { CommitmentInput, useLedger } from "../lib/store";
@@ -71,6 +71,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const [date, setDate] = useState(shown ? isoToLocalDate(shown.starts_at) : (existing?.due_date ?? startDay));
   const [start, setStart] = useState(shown ? isoToTimeInput(shown.starts_at) : (pre.start ?? times.start));
   const [end, setEnd] = useState(shown?.ends_at ? isoToTimeInput(shown.ends_at) : (pre.end ?? times.end));
+  const [allDay, setAllDay] = useState(existing ? isAllDay(existing, ledger.blocks) : false);
   const [editing, setEditing] = useState<{ id: string; date: string; start: string; end: string } | null>(null);
   const [dueDate, setDueDate] = useState(existing?.due_date ?? pre.dueDate ?? "");
   const [flag, setFlag] = useState<PriorityFlag | "">(existing?.priority_flag ?? pre.flag ?? "");
@@ -111,6 +112,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
   const asks = hadLabels || asksPurpose(ledger.areas, areaId || null);
   const hasSubcategories = ledger.tags.some((t) => t.kind === "subcategory" && (!t.area_id || t.area_id === (areaId || null)));
   const timed = kind === "appointment" || (kind === "log" && (!existing || Boolean(single)));
+  const wholeDay = kind === "appointment" && allDay;
   const passedFix = sameDayAhead(date, localDateStr());
   const isRunningHere = actual.some((b) => b.ends_at === null);
 
@@ -124,7 +126,7 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
       person,
       location,
       notes,
-      due_date: kind === "milestone" ? date : kind === "task" ? dueDate || null : null,
+      due_date: kind === "milestone" || wholeDay ? date : kind === "task" ? dueDate || null : null,
       priority_flag: kind === "task" ? flag || null : null,
       delegated_to: delegatedTo,
       tag_ids: asks ? labelsForArea(ledger.tags, tagIds, areaId || null) : [],
@@ -134,7 +136,8 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
     if (kind === "task" && flag === "hard_deadline" && !dueDate) return setFormError("A hard deadline needs a due date.");
     if (kind === "task" && flag === "delegated" && !delegatedTo.trim()) return setFormError("Say who it's delegated to.");
     let moved: { start: Date; end: Date } | null = null;
-    if (timed) {
+    if (wholeDay && !date) return setFormError("Pick the appointment's date.");
+    if (timed && !wholeDay) {
       if (!date || !start || !end) return setFormError("Pick a date, start and end time.");
       const span = { start: combine(date, start), end: combine(date, end) };
       if (span.end <= span.start) return setFormError("The end time must be after the start time.");
@@ -279,7 +282,13 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                   </button>
                 </p>
               )}
-              {timed && (
+              {kind === "appointment" && (
+                <label className="check-row full">
+                  <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+                  <span>All day</span>
+                </label>
+              )}
+              {timed && !wholeDay && (
                 <>
                   <label className="field half">
                     <span>Start</span>
@@ -555,14 +564,14 @@ export default function EntrySheet({ target, onClose, onExpense }: Props) {
                 <button
                   type="button"
                   className="btn small"
-                  onClick={() => onExpense({ mode: "new", commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : undefined })}
+                  onClick={() => onExpense({ mode: "new", commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : existing.kind === "appointment" ? (existing.due_date ?? undefined) : undefined })}
                 >
                   Add expense
                 </button>
                 <button
                   type="button"
                   className="btn small"
-                  onClick={() => onExpense({ mode: "new", mileage: true, commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : undefined })}
+                  onClick={() => onExpense({ mode: "new", mileage: true, commitmentId: existing.id, areaId: existing.area_id, day: planned ? isoToLocalDate(planned.starts_at) : existing.kind === "appointment" ? (existing.due_date ?? undefined) : undefined })}
                 >
                   Add mileage
                 </button>

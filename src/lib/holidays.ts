@@ -1,7 +1,7 @@
 // Path: src/lib/holidays.ts   Change type: NEW
 // The eleven U.S. federal holidays, worked out for any year from the rules in
-// 5 U.S.C. 6103, so there is no list to update each January. They are shown on
-// the calendar screens only; nothing is saved as an entry.
+// 5 U.S.C. 6103, so there is no list to update each January. They are shown among
+// the appointments as all-day items; nothing is saved as an entry.
 
 import { addDays, parseLocalDate } from "./dates";
 
@@ -63,6 +63,12 @@ export function holidaysIn(year: number): Holiday[] {
 
 export function holidaysOn(day: string): Holiday[] {
   return holidaysIn(Number(day.slice(0, 4))).filter((h) => h.day === day);
+}
+
+/** From a day to the end of the next calendar year, so next year's are always in the list. */
+export function holidaysAhead(today: string): Holiday[] {
+  const year = Number(today.slice(0, 4));
+  return [...holidaysIn(year), ...holidaysIn(year + 1)].filter((h) => h.day >= today);
 }
 
 export const holidayLabel = (h: Holiday) => (h.observed ? `${h.name} (day off)` : h.name);

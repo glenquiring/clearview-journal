@@ -26,3 +26,12 @@ describe("federal holidays", () => {
     expect(holidaysOn("2027-07-06")).toEqual([]);
   });
 });
+
+import { holidaysAhead } from "./holidays";
+
+it("lists what is left of this year and all of next", () => {
+  const days = holidaysAhead("2026-12-24").map((h) => h.day);
+  expect(days[0]).toBe("2026-12-25");
+  expect(days[days.length - 1]).toBe("2027-12-31");
+  expect(days).toHaveLength(16);
+});

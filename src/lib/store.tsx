@@ -284,7 +284,7 @@ async function generateOccurrences(repeat: Repeat, today: string, knownTagIds: S
             notes: repeat.notes,
             priority_flag: repeat.priority_flag,
             delegated_to: repeat.delegated_to,
-            due_date: repeat.kind === "appointment" ? null : day,
+            due_date: repeat.kind === "appointment" && repeat.start_time ? null : day,
             repeat_id: repeat.id,
             repeat_on: day,
           })),
@@ -645,6 +645,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
           ) as Commitment;
           putCommitment(row);
           if (input.tag_ids) await syncTags(id, input.tag_ids);
+          // A timed appointment turned into an all-day one gives up its time.
+          if (input.kind === "appointment" && input.due_date && !input.planned && blocksOf(data.blocks, id, "planned").length > 0) {
+            unwrap(await supabase.from("time_blocks").delete().eq("commitment_id", id).eq("kind", "planned").select("id"));
+            setData((d) => ({ ...d, blocks: d.blocks.filter((b) => b.commitment_id !== id || b.kind !== "planned") }));
+          }
           if (input.planned) {
             const existing = blocksOf(data.blocks, id, "planned")[0];
             if (existing) {
@@ -1039,7 +1044,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       addRepeating: (input, rule) =>
         run(async () => {
           if (input.kind === "log") throw new Error("A time log can't repeat.");
-          if (input.kind === "appointment" && !input.planned) throw new Error("A repeating appointment needs a start and end time.");
+          if (input.kind === "appointment" && !input.planned && !input.due_date) throw new Error("A repeating appointment needs a date.");
           const fields = commitmentRow(input);
           const repeat = unwrap(
             await supabase

@@ -38,7 +38,7 @@ export const GLOSSARY: GlossaryGroup[] = [
     terms: [
       { word: "Entry", means: "Anything you add: a task, appointment, milestone or time log.", asks: "Which kind is this?" },
       { word: "Task", means: "Something to do.", asks: "What will finished look like?" },
-      { word: "Appointment", means: "A meeting with a start and an end.", asks: "What do I need beforehand?" },
+      { word: "Appointment", means: "A meeting with a start and an end, or something that takes the whole day.", asks: "What do I need beforehand?" },
       { word: "Milestone", means: "A date that matters, with no set hour, such as a gala or a report deadline.", asks: "What has to happen before this?" },
       { word: "Time log", means: "Time you already spent, written down afterward.", asks: "Where did it go?" },
       { word: "Step", means: "One piece of a task you can finish and check off. The first unfinished one is marked Next.", asks: "What comes next?", also: ["next"] },

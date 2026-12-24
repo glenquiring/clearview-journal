@@ -46,7 +46,7 @@ export const TIPS: Tip[] = [
   { title: "Keep your own copy", text: "Download a backup at the end of each month. It is your record, and it should not depend on one place.", word: "Backup", open: { view: "settings" } },
   { title: "Start with an honest list", text: "Star only what you can finish today. If the list is longer than the day, move something now, not at 5 o'clock.", word: "Today's list" },
   { title: "A due date is not a plan", text: "The due date says when a task must be finished. Book time to say when you'll do the work.", word: "Book time" },
-  { title: "See everything ahead", text: "On Week, press “Upcoming”. It lists every appointment, milestone and dated task to come, soonest first, by month.", topic: "week", open: { view: "week", part: "upcoming" } },
+  { title: "See everything ahead", text: "On Week, press “Upcoming”. It lists every appointment, holiday, milestone and dated task to come, soonest first, by month.", topic: "week", open: { view: "week", part: "upcoming" } },
   { title: "What is this work for?", text: "Give each entry a purpose. At the end of the week you'll see what your hours went toward, not only how many there were.", word: "Purpose" },
   { title: "Time went in, nothing came out", text: "An outlined square means you worked on a task but finished nothing. Two or three in a row usually mean the next step is too big. Split it.", word: "Worked on, nothing finished" },
   { title: "Jump to any date", text: "On Week, “Go to a date” opens the week holding the date you pick, however far off. No need to press the arrow again and again.", topic: "week", open: { view: "week" } },

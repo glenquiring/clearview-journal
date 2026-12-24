@@ -156,6 +156,20 @@ export function dueOn(commitments: Commitment[], day: string): Commitment[] {
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
 }
 
+/**
+ * Appointments that take the whole day: a date and no planned time. They add nothing
+ * to planned hours, because a day away is not 24 hours of work.
+ */
+export function allDayOn(commitments: Commitment[], blocks: TimeBlock[], day: string): Commitment[] {
+  return commitments
+    .filter((c) => c.due_date === day && isAllDay(c, blocks))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+export function isAllDay(c: Commitment, blocks: TimeBlock[]): boolean {
+  return c.kind === "appointment" && c.due_date !== null && !blocks.some((b) => b.commitment_id === c.id && b.kind === "planned");
+}
+
 export type YearMode = "fiscal" | "calendar";
 
 /** The plan year a date belongs to. A fiscal year is named for the calendar year it starts in (July). */
@@ -260,7 +274,8 @@ export function withoutFutureRepeats(tasks: Commitment[], today: string): Commit
 
 export interface UpcomingAppointment {
   commitment: Commitment;
-  block: TimeBlock;
+  /** Its planned time; null when it takes the whole day. */
+  block: TimeBlock | null;
   /** The local date it starts on. */
   day: string;
   /** True when this is the next occurrence of an appointment that repeats. */
@@ -283,7 +298,13 @@ export function upcomingAppointments(commitments: Commitment[], blocks: TimeBloc
     if (day < fromDay) continue;
     rows.push({ commitment, block, day, repeats: Boolean(commitment.repeat_id) });
   }
-  rows.sort((a, b) => (a.block.starts_at < b.block.starts_at ? -1 : a.block.starts_at > b.block.starts_at ? 1 : 0));
+  const timed = new Set(blocks.filter((b) => b.kind === "planned").map((b) => b.commitment_id));
+  for (const commitment of byId.values()) {
+    const day = commitment.due_date;
+    if (day && day >= fromDay && !timed.has(commitment.id)) rows.push({ commitment, block: null, day, repeats: Boolean(commitment.repeat_id) });
+  }
+  // By day; within a day, all-day ones first, then by time.
+  rows.sort((a, b) => a.day.localeCompare(b.day) || (a.block?.starts_at ?? "").localeCompare(b.block?.starts_at ?? ""));
   const seenRepeat = new Set<string>();
   return rows.filter((row) => {
     const repeat = row.commitment.repeat_id;
@@ -320,7 +341,7 @@ export interface UpcomingItem {
   commitment: Commitment;
   /** The local date it falls on. */
   day: string;
-  /** When it starts, for an appointment or booked time; null for a task due or a milestone, which have no time of day. */
+  /** When it starts, for an appointment or booked time; null for an all-day appointment, a task due or a milestone, which have no time of day. */
   startsAt: string | null;
   what: "appointment" | "task" | "booked" | "milestone";
   repeats: boolean;
@@ -333,7 +354,7 @@ export interface UpcomingItem {
  */
 export function upcomingItems(commitments: Commitment[], blocks: TimeBlock[], today: string): UpcomingItem[] {
   const items: UpcomingItem[] = upcomingAppointments(commitments, blocks, today).map((row) => ({
-    commitment: row.commitment, day: row.day, startsAt: row.block.starts_at, what: "appointment", repeats: row.repeats,
+    commitment: row.commitment, day: row.day, startsAt: row.block?.starts_at ?? null, what: "appointment", repeats: row.repeats,
   }));
   const openTask = new Map(commitments.filter((c) => c.kind === "task" && !c.done).map((c) => [c.id, c]));
   for (const b of blocks) {

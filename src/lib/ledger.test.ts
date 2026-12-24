@@ -200,3 +200,31 @@ describe("catching a date saved with the wrong year", () => {
     expect(sameDayAhead("2024-02-29", "2026-12-22")).toBe("2028-02-29");
   });
 });
+
+import { allDayOn, isAllDay } from "./ledger";
+import { toIcs, toOutlookEvent } from "./outlook";
+
+describe("all-day appointments", () => {
+  const conf = commitment({ id: "conf", kind: "appointment", title: "Conference", due_date: "2027-03-10" });
+  const call = commitment({ id: "call", kind: "appointment", title: "Call" });
+  const callTime = block({ id: "b", commitment_id: "call", kind: "planned", starts_at: at("08:00", "2027-03-10"), ends_at: at("09:00", "2027-03-10") });
+
+  it("belongs to its day, adds no planned time, and is ahead of timed ones", () => {
+    expect(allDayOn([conf, call], [callTime], "2027-03-10")).toEqual([conf]);
+    expect(allDayOn([conf], [], "2027-03-11")).toEqual([]);
+    expect(buildAgenda([conf, call], [callTime], "2027-03-10").map((r) => r.commitment.id)).toEqual(["call"]);
+    const rows = upcomingItems([call, conf], [callTime], DAY);
+    expect(rows.map((r) => [r.commitment.id, r.what, r.startsAt === null])).toEqual([["conf", "appointment", true], ["call", "appointment", false]]);
+  });
+  it("stops being all-day once it has a planned time, and stays all-day when time is recorded", () => {
+    expect(isAllDay(conf, [{ ...callTime, commitment_id: "conf" }])).toBe(false);
+    expect(isAllDay(conf, [{ ...callTime, commitment_id: "conf", kind: "actual" }])).toBe(true);
+  });
+  it("lists a repeating one once, and goes to Outlook as an all-day event", () => {
+    const r = ["2027-01-05", "2027-02-05"].map((d) => commitment({ id: d, kind: "appointment", due_date: d, repeat_id: "r", repeat_on: d }));
+    expect(upcomingAppointments(r, [], DAY).map((x) => x.day)).toEqual(["2027-01-05"]);
+    const ics = toIcs(toOutlookEvent(conf, undefined)!);
+    expect(ics).toContain("DTSTART;VALUE=DATE:20270310");
+    expect(ics).toContain("DTEND;VALUE=DATE:20270311");
+  });
+});

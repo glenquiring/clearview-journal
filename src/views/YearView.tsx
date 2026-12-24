@@ -44,7 +44,7 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
   const appointments = [
     ...upcomingAppointments(visible.filter((c) => !c.repeat_id), blocks, "0000-01-01"),
     ...upcomingAppointments(visible, blocks, today).filter((row) => row.repeats),
-  ].sort((a, b) => (a.block.starts_at < b.block.starts_at ? -1 : 1));
+  ].sort((a, b) => a.day.localeCompare(b.day) || (a.block?.starts_at ?? "").localeCompare(b.block?.starts_at ?? ""));
   const months = planMonths(year, mode);
   const title = mode === "fiscal" ? `FY ${year}–${String(year + 1).slice(2)}` : String(year);
 
@@ -89,17 +89,16 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
             .sort((a, b) => (a.due_date as string).localeCompare(b.due_date as string));
           const appts = appointments.filter((row) => row.day.startsWith(key));
           const holidays = holidaysIn(y).filter((h) => h.day.startsWith(key));
+          // Holidays take their place among the appointments, by date.
+          const booked = [
+            ...holidays.map((h) => ({ day: h.day, holiday: h, row: null })),
+            ...appts.map((row) => ({ day: row.day, holiday: null, row })),
+          ].sort((a, b) => a.day.localeCompare(b.day));
           const isCurrent = today.startsWith(key);
           return (
             <section key={key} className={isCurrent ? "month is-today" : "month"} aria-label={fmtMonthYear(y, month)}>
               <h2>{fmtMonthYear(y, month)}</h2>
-              {items.length === 0 && appts.length === 0 && holidays.length === 0 && <p className="week-empty">Nothing dated</p>}
-              {holidays.map((h) => (
-                <p key={h.day + h.name} className="holiday">
-                  <span className="week-time">{parseLocalDate(h.day).getDate()}</span>
-                  {holidayLabel(h)}
-                </p>
-              ))}
+              {items.length === 0 && booked.length === 0 && <p className="week-empty">Nothing dated</p>}
               {items.map((c) => (
                 <button key={c.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: c.id })}>
                   <span className="week-time">{parseLocalDate(c.due_date as string).getDate()}</span>
@@ -107,12 +106,18 @@ export default function YearView({ onOpen }: { onOpen: (target: SheetTarget) => 
                   {c.done ? <Check size={16} aria-label="Done" /> : c.kind === "task" && <span className="pill">Deadline</span>}
                 </button>
               ))}
-              {appts.map((row) => (
-                <button key={row.block.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
+              {booked.map(({ holiday, row }) => !row ? (
+                <div key={holiday.day + holiday.name} className="week-item holiday-row">
+                  <span className="week-time">{parseLocalDate(holiday.day).getDate()}</span>
+                  <span className="week-title">{holidayLabel(holiday)}</span>
+                  <span className="pill">Holiday</span>
+                </div>
+              ) : (
+                <button key={row.block?.id ?? row.commitment.id} className="week-item" onClick={() => onOpen({ mode: "edit", id: row.commitment.id })}>
                   <span className="week-time">{parseLocalDate(row.day).getDate()}</span>
                   <span className={row.day < today ? "week-title muted" : "week-title"}>
                     {row.commitment.title}
-                    <span className="muted small app-meta">{fmtClock(row.block.starts_at)}</span>
+                    <span className="muted small app-meta">{row.block ? fmtClock(row.block.starts_at) : "All day"}</span>
                   </span>
                   <span className="pill">{row.repeats ? "Repeats" : "Appointment"}</span>
                 </button>
