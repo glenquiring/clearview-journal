@@ -1,18 +1,19 @@
-// ClearView Journal — MCP server (Phases 1 and 2: read tasks; add, complete, reopen)
+// ClearView Journal — MCP server (read tasks; add, edit, complete, reopen)
 // Path: supabase/functions/mcp/index.ts   Change type: REPLACEMENT
 //
 // Lets Claude work with the journal's tasks after the owner signs in once.
 // Read-only tools: list_tasks and get_task.
-// Tools that change something: add_task, complete_task and reopen_task. These are
-// refused until the owner switches them on in the app (Settings → Connected apps).
+// Tools that change something: add_task, edit_task, complete_task and reopen_task.
+// These are refused until the owner switches them on in the app (Settings → Connected apps).
 // Nothing else in the journal can be reached from here: no calendar, time, expenses,
-// documents, editing, deleting or restoring.
+// documents, deleting or restoring.
 //
 // Deploy with "Verify JWT" turned OFF. This function checks the token itself,
 // because a request without one must get the 401 below (that is how Claude
 // learns where to sign in), not the gateway's own refusal.
 //
-// Needs migrations 010_mcp_server.sql and 011_mcp_write.sql, and Supabase's OAuth server switched on.
+// Needs migrations 010_mcp_server.sql, 011_mcp_write.sql and 017_mcp_edit.sql, and Supabase's
+// OAuth server switched on. Run 017 before deploying this file.
 // Uses the secrets every function already has (SUPABASE_URL, SUPABASE_ANON_KEY,
 // SUPABASE_SERVICE_ROLE_KEY). Optional: MCP_PUBLIC_URL if the server is reached
 // at another address, JOURNAL_TIME_ZONE (default America/Los_Angeles).
@@ -113,8 +114,8 @@ async function identify(req: Request): Promise<Caller | null> {
 // Reading the journal
 // ---------------------------------------------------------------
 
-/** Calls one of the database functions from migrations 010 and 011. Only this server may call them. */
-async function read(name: "mcp_list_tasks" | "mcp_get_task" | "mcp_set_done" | "mcp_add_task", body: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** Calls one of the database functions from migrations 010, 011 and 017. Only this server may call them. */
+async function read(name: "mcp_list_tasks" | "mcp_get_task" | "mcp_set_done" | "mcp_add_task" | "mcp_edit_task", body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
@@ -221,12 +222,23 @@ interface AddInput {
   request_key?: string;
 }
 
+interface EditInput {
+  id: string;
+  title?: string;
+  area?: string;
+  priority?: string;
+  delegated_to?: string;
+  due_date?: string;
+  notes?: string;
+  clear?: string[];
+}
+
 const UNAVAILABLE = "The journal could not be reached just now. Try again in a minute.";
 const NEEDS_SWITCH = "It works only after the journal's owner switches on adding and completing for this app, in ClearView Journal under Settings, Connected apps.";
 const CHANGES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 function buildServer(caller: Caller): McpServer {
-  const server = new McpServer({ name: "clearview-journal", version: "1.1.0" });
+  const server = new McpServer({ name: "clearview-journal", version: "1.2.0" });
 
   server.registerTool(
     "list_tasks",
@@ -367,6 +379,56 @@ function buildServer(caller: Caller): McpServer {
         const result = await read("mcp_add_task", { owner: caller.userId, client: caller.clientId, args: input, tz: TIME_ZONE });
         if (typeof result.error === "string") return toolError(result.error);
         return ok(shapeTask(result.task as Row));
+      } catch {
+        return toolError(UNAVAILABLE);
+      }
+    },
+  );
+
+  server.registerTool(
+    "edit_task",
+    {
+      title: "Edit a task",
+      description:
+        "Change one ClearView Journal task, by its id: its title, area, priority, delegated_to, due date or notes. Send only what changes; anything left out stays as it is. " +
+        'To remove a due date or notes, name it in clear. To remove a priority or area, send "None" or "No area". ' +
+        "Notes are replaced whole: to add to them, read the task first and send the old text with the new. " +
+        "Make only the change the owner asked for, and give a due date only when the owner stated one. A task whose added_by is null was typed in by the owner. " +
+        "On a repeating task only this one occurrence changes. It cannot change categories, tags or repeats, and it cannot delete. " +
+        "The result lists the fields that changed and what they held before, so a change can be put back. " + NEEDS_SWITCH,
+      inputSchema: {
+        id: z.string().describe("The task's id, as list_tasks returned it"),
+        title: z.string().optional().describe("The new title, up to 200 characters"),
+        area: z.string().optional().describe('Exact area name, or "No area". Subcategories that belong to a different area come off the task, as in the app'),
+        priority: z.string().optional().describe("None, Directive, Hard deadline, Invest, Annual plan or Delegated. Hard deadline needs a due date; Delegated needs delegated_to"),
+        delegated_to: z.string().optional().describe("Who the task was handed to. Only when the priority is Delegated"),
+        due_date: z.string().optional().describe("The new due date, YYYY-MM-DD"),
+        notes: z.string().optional().describe("The full new notes, up to 5,000 characters. Replaces the old notes"),
+        clear: z.array(z.string()).optional().describe("Fields to empty: due_date, notes"),
+      },
+      outputSchema: {
+        ...TaskShape,
+        changed: z.array(z.string()).describe("The fields that changed; empty when the task already read that way"),
+        previous: z
+          .object({
+            title: z.string().optional(),
+            area: z.string().nullable().optional(),
+            priority: z.string().nullable().optional(),
+            delegated_to: z.string().nullable().optional(),
+            due_date: z.string().nullable().optional(),
+            notes: z.string().nullable().optional(),
+            subcategories: z.array(z.string()).optional(),
+          })
+          .describe("What each changed field held before"),
+      },
+      // An edit replaces what was there, so it is marked as one that can overwrite.
+      annotations: { ...CHANGES, destructiveHint: true, idempotentHint: true },
+    },
+    async ({ id, ...changes }: EditInput) => {
+      try {
+        const result = await read("mcp_edit_task", { owner: caller.userId, client: caller.clientId, task_id: id, args: changes, tz: TIME_ZONE });
+        if (typeof result.error === "string") return toolError(result.error);
+        return ok({ ...shapeTask(result.task as Row), changed: result.changed, previous: result.previous });
       } catch {
         return toolError(UNAVAILABLE);
       }
