@@ -258,18 +258,18 @@ owner-only rule and connected-app refusal as every other table. Nothing derived 
 is in the backup file; restoring a backup made before it existed leaves the health log untouched. It is not
 in Reports, the Timesheet or the MCP server.
 
-## MCP server (read tasks; add, complete and reopen behind a switch)
+## MCP server (read tasks; add, edit, complete and reopen behind a switch)
 
 `supabase/functions/mcp` lets Claude work with the journal's tasks after the owner signs in once.
 
 - **Read-only tools:** `list_tasks`, `get_task`.
-- **Tools that change something:** `add_task`, `complete_task`, `reopen_task`. Supabase cannot issue a
-  "write" scope, so these are refused until the owner ticks "Allow adding and completing tasks" for that
+- **Tools that change something:** `add_task`, `edit_task`, `complete_task`, `reopen_task`. Supabase cannot issue a
+  "write" scope, so these are refused until the owner ticks "Allow adding, editing and completing tasks" for that
   app in Settings → Connected apps (table `mcp_permissions`, off by default, one row per connected app).
-- **Never:** editing or deleting a task, repeating tasks, calendar, time, expenses, documents, restoring.
+- **Never:** deleting a task, making repeating tasks, calendar, time, expenses, documents, restoring.
 - **Address:** `https://<project-ref>.supabase.co/functions/v1/mcp`
 - **Sign-in:** Supabase Auth's OAuth 2.1 server. The app's `/oauth/consent` page asks before an app connects.
-- **Database:** migrations `010_mcp_server.sql` and `011_mcp_write.sql`. A restrictive rule on every table
+- **Database:** migrations `010_mcp_server.sql`, `011_mcp_write.sql` and `017_mcp_edit.sql`. A restrictive rule on every table
   refuses a connected app's token; the server works through functions only it may call.
   **Any table added later needs the same rule.**
 - **Log and limit:** each call's time, tool and result go to `mcp_calls` (never titles or notes). 60 calls a minute.

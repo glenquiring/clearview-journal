@@ -1,6 +1,6 @@
 // Path: src/components/ConnectedApps.tsx   Change type: REPLACEMENT
 // Settings → Connected apps: the apps you have allowed to read your tasks, when they
-// last did, a switch that lets each one add and complete tasks, and a button to remove it.
+// last did, a switch that lets each one add, edit and complete tasks, and a button to remove it.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { lastUsedLabel } from "../lib/connections";
@@ -54,7 +54,7 @@ export default function ConnectedApps() {
       void load();
       return;
     }
-    setNote(canWrite ? `${app.name} can now add tasks and mark them done or open.` : `${app.name} can read your tasks, and nothing more.`);
+    setNote(canWrite ? `${app.name} can now add and edit tasks, and mark them done or open.` : `${app.name} can read your tasks, and nothing more.`);
   };
 
   const remove = async (app: App) => {
@@ -69,8 +69,8 @@ export default function ConnectedApps() {
     <section aria-labelledby="apps-h">
       <h2 id="apps-h">Connected apps</h2>
       <p className="muted small">
-        Apps you have allowed to read your tasks. An app can add tasks and mark them done only if you switch that on
-        here. None can edit or delete a task, or see your calendar, time, expenses or documents.
+        Apps you have allowed to read your tasks. An app can add or edit tasks and mark them done only if you switch
+        that on here. None can delete a task, or see your calendar, time, expenses or documents.
       </p>
       {apps === null ? (
         <p className="muted">Loading…</p>
@@ -90,7 +90,7 @@ export default function ConnectedApps() {
               </span>
               <label className="check-row app-switch">
                 <input type="checkbox" checked={app.canWrite} onChange={(e) => void setCanWrite(app, e.target.checked)} />
-                <span>Allow adding and completing tasks</span>
+                <span>Allow adding, editing and completing tasks</span>
               </label>
               {confirming === app.clientId ? (
                 <>

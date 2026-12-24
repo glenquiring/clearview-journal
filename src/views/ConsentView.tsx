@@ -88,11 +88,11 @@ export default function ConsentView({ email }: { email: string }) {
         </ul>
         <h2>Only if you switch it on later, in Settings</h2>
         <ul>
-          <li>Add tasks, and mark tasks done or open again</li>
+          <li>Add and edit tasks, and mark tasks done or open again</li>
         </ul>
         <h2>It will never be able to</h2>
         <ul>
-          <li>Edit or delete a task</li>
+          <li>Delete a task</li>
           <li>See your calendar, time journal, calls and visits, expenses or documents</li>
         </ul>
 
